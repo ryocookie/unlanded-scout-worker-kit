@@ -3,7 +3,7 @@
  * unlanded-scout 配布用リサーチ投入 CLI（依存ゼロ・Node.js 18+ 標準機能のみ）。
  *
  * 使い方:
- *   node scripts/scout.mjs setup
+ *   node scripts/scout.mjs setup [--url <GAS Web アプリ URL> --token <個人トークン>]
  *   node scripts/scout.mjs status
  *   node scripts/scout.mjs plan [--genre coffee] [--count 4]
  *   node scripts/scout.mjs check "Brand|https://example.com" "Brand2|https://example2.com"
@@ -517,17 +517,33 @@ function readJsonFile(filePath) {
   return JSON.parse(text);
 }
 
-async function cmdSetup() {
-  const rl = createInterface({ input, output });
+/**
+ * setup の引数（--url / --token）。Claude アプリの中からは対話で入力できないため、引数でも渡せるようにする。
+ * @param {string[]} args @returns {{ url: string; token: string }}
+ */
+export function parseSetupArgs(args) {
+  let url = "";
+  let token = "";
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === "--url") url = cleanStr(args[++i]);
+    else if (args[i] === "--token") token = cleanStr(args[++i]);
+  }
+  return { url, token };
+}
+
+async function cmdSetup(args) {
+  const given = parseSetupArgs(args);
+  const current = loadConfig();
+  // 引数で両方そろっていれば対話しない（足りない分だけ聞く）
+  const rl = given.url && given.token ? null : createInterface({ input, output });
   try {
-    const current = loadConfig();
     printOut("unlanded-scout リサーチ投入の初期設定を行います。\n");
-    const urlInput = (
-      await rl.question(`GAS Web アプリ URL${current.intakeUrl ? ` [現在の値を維持するなら空 Enter]` : ""}: `)
-    ).trim();
-    const tokenInput = (
-      await rl.question(`個人トークン${current.intakeToken ? ` [現在の値を維持するなら空 Enter]` : ""}: `)
-    ).trim();
+    const urlInput =
+      given.url ||
+      (await rl.question(`GAS Web アプリ URL${current.intakeUrl ? ` [現在の値を維持するなら空 Enter]` : ""}: `)).trim();
+    const tokenInput =
+      given.token ||
+      (await rl.question(`個人トークン${current.intakeToken ? ` [現在の値を維持するなら空 Enter]` : ""}: `)).trim();
 
     const intakeUrl = urlInput || current.intakeUrl;
     const intakeToken = tokenInput || current.intakeToken;
@@ -543,7 +559,7 @@ async function cmdSetup() {
     const res = await postGas(intakeUrl, { token: intakeToken, action: "context" });
     printOut(`接続成功! 作業者名: ${res.worker} / 本日の投入: ${res.submittedToday}件（残り ${res.remainingToday}件）`);
   } finally {
-    rl.close();
+    rl?.close();
   }
 }
 
@@ -732,7 +748,7 @@ async function main() {
   const [command, ...args] = process.argv.slice(2);
   if (!command || command === "-h" || command === "--help") {
     printOut(`使い方:
-  node scripts/scout.mjs setup
+  node scripts/scout.mjs setup [--url <GAS Web アプリ URL> --token <個人トークン>]
   node scripts/scout.mjs status
   node scripts/scout.mjs plan [--genre coffee] [--count 4]
   node scripts/scout.mjs check "Brand|https://example.com" "Brand2|https://example2.com"
@@ -745,7 +761,7 @@ async function main() {
   node scripts/scout.mjs update`);
     return;
   }
-  if (command === "setup") return cmdSetup();
+  if (command === "setup") return cmdSetup(args);
   if (command === "status") return cmdStatus();
   if (command === "check") return cmdCheck(args);
   if (command === "plan") return cmdPlan(args);

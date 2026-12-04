@@ -354,8 +354,37 @@
       </section>
 
       <section class="card">
-        <h2><span class="step-num">1</span>初回セットアップ（最初の 1 回だけ・約 3 分）</h2>
-        <p>お使いのパソコンを選んで手順どおりに進めてください。</p>
+        <h2><span class="step-num">1</span>初回セットアップ（Claude アプリで・おすすめ）</h2>
+        <p>ターミナルを使わずに、Claude のデスクトップアプリだけで準備できます（最初の 1 回だけ・約 3 分）。</p>
+        <ol class="steps">
+          <li>
+            Claude のデスクトップアプリ（<a href="https://claude.ai/download" target="_blank" rel="noreferrer"
+              >claude.ai/download</a
+            >）と Node.js・Git を入れます（上の「はじめに準備するもの」）。
+          </li>
+          <li>
+            アプリで <strong>Claude Code（「Code」）</strong> を開き、作業用のフォルダ（例: 書類フォルダ）を選びます。
+          </li>
+          <li>
+            管理者から届いた案内文の
+            <strong>「Claude アプリに送る文」</strong> を、そのままチャット欄に貼り付けて送信します。Claude
+            がキットを取得し、URL とトークンを設定します（許可を求められたら許可してください）。
+          </li>
+          <li>
+            <code>接続成功! 作業者名: ○○</code> と返ってきたら準備完了です。<strong
+              >Claude Code で <code>unlanded-scout-worker-kit</code> フォルダを開き直してください</strong
+            >（このフォルダで開かないと <code>/scout</code> が使えません）。
+          </li>
+        </ol>
+        <p class="muted" style="font-size: 13.5px">
+          案内文の個人トークンは他の人に見せないでください。キットは
+          <code>/scout</code> を実行するたびに自動で最新版になります。
+        </p>
+      </section>
+
+      <section class="card">
+        <h2><span class="step-num">1'</span>ターミナルでセットアップする場合</h2>
+        <p>上の Claude アプリの手順で済んだ方は不要です。お使いのパソコンを選んで手順どおりに進めてください。</p>
 
         <div class="os-tabs" role="tablist" aria-label="OS 選択">
           <button type="button" role="tab" data-os="mac" aria-selected="true">Mac の方</button>
@@ -420,7 +449,8 @@
         <h2><span class="step-num">2</span>毎日の作業手順（コマンド 1 つで完結）</h2>
         <ol class="steps">
           <li>
-            <strong>Claude Code</strong> を開き、この <code>worker-kit</code> フォルダを開きます（ターミナルなら
+            Claude アプリの <strong>Claude Code（「Code」）</strong> で
+            <code>unlanded-scout-worker-kit</code> フォルダを開き、新しい会話を始めます（ターミナルなら、そのフォルダで
             <code>claude</code> と入力）。
           </li>
           <li>チャット欄に次のコマンドを入力して送信するだけです。</li>

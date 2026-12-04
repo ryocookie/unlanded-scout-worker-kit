@@ -19,6 +19,14 @@ Claude Code を使って「海外の日本未上陸プロダクト調査 → ス
 
 ## 初回セットアップ（最初だけ・約3分）
 
+### Claude アプリで（おすすめ・ターミナル不要）
+
+1. Claude のデスクトップアプリ（https://claude.ai/download）で **Claude Code（「Code」）** を開き、作業用のフォルダ（例: 書類フォルダ）を選びます。
+2. 管理者から届いた案内文の **「Claude アプリに送る文」** をそのまま送信します。Claude がキットの取得と URL・トークンの設定を行います（許可を求められたら許可）。
+3. `接続成功! 作業者名: ○○` と返ってきたら、Claude Code で `unlanded-scout-worker-kit` フォルダを開き直します（このフォルダで開かないと `/scout` が使えません）。
+
+### ターミナルで
+
 1. ターミナル（Mac: ターミナル / Windows: PowerShell）でキットを取得し、そのフォルダへ移動します。
 
 ```bash
@@ -40,7 +48,7 @@ node scripts/scout.mjs setup
 
 ## 毎日の作業手順
 
-1. このフォルダで Claude Code を起動します（`claude` コマンド、または Claude Code アプリでこのフォルダを開く）。
+1. Claude アプリの Claude Code で `unlanded-scout-worker-kit` フォルダを開きます（ターミナルなら、そのフォルダで `claude` コマンド）。
 2. チャット欄に次のように入力するだけです:
 
 ```text
