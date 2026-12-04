@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>海外商品リサーチ はじめにガイド（Claude Code 用）</title>
+    <style>
+      :root {
+        --bg: #f3f4f6;
+        --panel: #ffffff;
+        --ink: #111827;
+        --ink-2: #374151;
+        --muted: #6b7280;
+        --line: #e5e7eb;
+        --navy: #0f172a;
+        --accent: #4f46e5;
+        --accent-soft: #eef2ff;
+        --green: #047857;
+        --green-soft: #ecfdf5;
+        --amber: #b45309;
+        --amber-soft: #fffbeb;
+        --red: #b91c1c;
+        --red-soft: #fef2f2;
+        --radius: 14px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP",
+          Meiryo, sans-serif;
+        font-size: 15px;
+        line-height: 1.7;
+      }
+
+      .hero {
+        padding: 40px 20px 36px;
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 65%, #312e81 100%);
+        color: #fff;
+      }
+
+      .hero-inner,
+      .wrap {
+        max-width: 860px;
+        margin: 0 auto;
+      }
+
+      .hero-badge {
+        display: inline-block;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: rgb(255 255 255 / 14%);
+        color: #e0e7ff;
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      .hero h1 {
+        margin: 12px 0 8px;
+        font-size: clamp(24px, 4vw, 32px);
+        line-height: 1.3;
+      }
+
+      .hero p {
+        margin: 0;
+        color: #cbd5e1;
+        font-size: 15px;
+      }
+
+      .wrap {
+        padding: 24px 20px 64px;
+      }
+
+      .card {
+        margin-bottom: 18px;
+        padding: 22px 24px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--panel);
+        box-shadow: 0 1px 2px rgb(16 24 40 / 4%);
+      }
+
+      .card h2 {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 0 12px;
+        font-size: 19px;
+        line-height: 1.35;
+      }
+
+      .step-num {
+        display: inline-grid;
+        place-items: center;
+        width: 28px;
+        height: 28px;
+        flex-shrink: 0;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #fff;
+        font-size: 13px;
+        font-weight: 800;
+      }
+
+      .checklist {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin: 12px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .checklist li {
+        padding: 12px 14px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #fcfcfd;
+        font-size: 14px;
+      }
+
+      .checklist strong {
+        display: block;
+        margin-bottom: 2px;
+      }
+
+      .checklist span {
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .os-tabs {
+        display: inline-flex;
+        gap: 4px;
+        padding: 4px;
+        margin-bottom: 12px;
+        border-radius: 10px;
+        background: var(--bg);
+      }
+
+      .os-tabs button {
+        padding: 6px 14px;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: var(--ink-2);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .os-tabs button[aria-selected="true"] {
+        background: var(--accent);
+        color: #fff;
+      }
+
+      .os-panel[hidden] {
+        display: none;
+      }
+
+      .cmd-box {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 10px 0;
+        padding: 12px 14px;
+        border-radius: 10px;
+        background: var(--navy);
+        color: #f8fafc;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 13.5px;
+      }
+
+      .cmd-box code {
+        overflow-x: auto;
+        white-space: pre;
+      }
+
+      .copy-btn {
+        flex-shrink: 0;
+        padding: 5px 11px;
+        border: 1px solid rgb(255 255 255 / 25%);
+        border-radius: 7px;
+        background: rgb(255 255 255 / 10%);
+        color: #fff;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .copy-btn:hover {
+        background: rgb(255 255 255 / 20%);
+      }
+
+      .callout {
+        margin: 14px 0 0;
+        padding: 12px 14px;
+        border-left: 4px solid var(--accent);
+        border-radius: 10px;
+        background: var(--accent-soft);
+        font-size: 13.5px;
+      }
+
+      .callout.is-green {
+        border-left-color: var(--green);
+        background: var(--green-soft);
+        color: #065f46;
+      }
+
+      .callout.is-amber {
+        border-left-color: var(--amber);
+        background: var(--amber-soft);
+        color: #92400e;
+      }
+
+      .genre-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        margin: 12px 0;
+      }
+
+      .genre-item {
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #fcfcfd;
+        font-size: 13px;
+      }
+
+      .genre-item code {
+        display: inline-block;
+        padding: 1px 6px;
+        border-radius: 5px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      .flow {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        margin: 12px 0;
+      }
+
+      .flow-step {
+        padding: 12px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #fcfcfd;
+        font-size: 13px;
+      }
+
+      .flow-step strong {
+        display: block;
+        margin-bottom: 4px;
+        color: var(--accent);
+      }
+
+      details.faq {
+        border-top: 1px solid var(--line);
+        padding: 12px 0;
+      }
+
+      details.faq:first-of-type {
+        border-top: 0;
+        padding-top: 4px;
+      }
+
+      details.faq summary {
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      details.faq p {
+        margin: 8px 0 0;
+        color: var(--ink-2);
+        font-size: 14px;
+      }
+
+      ol.steps {
+        margin: 8px 0 0;
+        padding-left: 22px;
+      }
+
+      ol.steps li + li {
+        margin-top: 8px;
+      }
+
+      .muted {
+        color: var(--muted);
+      }
+
+      @media (max-width: 700px) {
+        .checklist,
+        .genre-grid,
+        .flow {
+          grid-template-columns: 1fr;
+        }
+
+        .card {
+          padding: 18px 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="hero">
+      <div class="hero-inner">
+        <span class="hero-badge">作業者向けガイド（Mac / Windows 対応）</span>
+        <h1>海外商品リサーチ 自動投入キットの使い方</h1>
+        <p>
+          初回 3 分のセットアップを済ませれば、毎日は Claude Code で <code>/scout 10</code> と打つだけで完了します。
+        </p>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <section class="card">
+        <h2><span class="step-num">0</span>はじめに準備するもの（4つ）</h2>
+        <ul class="checklist">
+          <li>
+            <strong>1. Claude アカウント</strong>
+            <span>Claude Pro / Max など Claude Code が使えるアカウント</span>
+          </li>
+          <li>
+            <strong>2. Claude Code</strong>
+            <span>デスクトップアプリ、またはターミナルの <code>claude</code> コマンド</span>
+          </li>
+          <li>
+            <strong>3. Node.js（バージョン 18 以上）と Git</strong>
+            <span
+              >追加パッケージのインストールは不要です（未導入なら
+              <a href="https://nodejs.org/" target="_blank" rel="noreferrer">nodejs.org</a> の LTS を導入）。Git は Mac
+              なら最初の <code>git</code> 実行時に案内が出ます。Windows は
+              <a href="https://git-scm.com/" target="_blank" rel="noreferrer">git-scm.com</a> から導入</span
+            >
+          </li>
+          <li>
+            <strong>4. 管理者から受け取った 2 つの情報</strong>
+            <span>「GAS Web アプリ URL（/exec で終わる URL）」と「あなた専用の個人トークン」</span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="card">
+        <h2><span class="step-num">1</span>初回セットアップ（最初の 1 回だけ・約 3 分）</h2>
+        <p>お使いのパソコンを選んで手順どおりに進めてください。</p>
+
+        <div class="os-tabs" role="tablist" aria-label="OS 選択">
+          <button type="button" role="tab" data-os="mac" aria-selected="true">Mac の方</button>
+          <button type="button" role="tab" data-os="win" aria-selected="false">Windows の方</button>
+        </div>
+
+        <div class="os-panel" data-os-panel="mac">
+          <ol class="steps">
+            <li>「ターミナル」アプリを開きます。</li>
+            <li>下の 2 行を順に貼り付けて Enter（キットを取得して、そのフォルダへ移動します）。</li>
+          </ol>
+        </div>
+
+        <div class="os-panel" data-os-panel="win" hidden>
+          <ol class="steps">
+            <li>スタートメニューで <strong>「PowerShell」</strong> を開きます。</li>
+            <li>下の 2 行を順に貼り付けて Enter（キットを取得して、そのフォルダへ移動します）。</li>
+          </ol>
+        </div>
+
+        <div class="cmd-box">
+          <code>git clone https://github.com/ryocookie/unlanded-scout-worker-kit.git</code>
+          <button
+            type="button"
+            class="copy-btn"
+            data-copy="git clone https://github.com/ryocookie/unlanded-scout-worker-kit.git"
+          >
+            コピー
+          </button>
+        </div>
+        <div class="cmd-box">
+          <code>cd unlanded-scout-worker-kit</code>
+          <button type="button" class="copy-btn" data-copy="cd unlanded-scout-worker-kit">コピー</button>
+        </div>
+
+        <p class="muted" style="font-size: 13.5px">
+          キットは
+          <code>/scout</code> を実行するたびに自動で最新版になります（ダウンロードし直す必要はありません）。以前に ZIP
+          で受け取った方は、上の手順で取り直し、古いフォルダの <code>.env</code> を新しいフォルダへコピーしてください。
+        </p>
+
+        <p>続けて、次のコマンドを貼り付けて Enter を押します。</p>
+
+        <div class="cmd-box">
+          <code>node scripts/scout.mjs setup</code>
+          <button type="button" class="copy-btn" data-copy="node scripts/scout.mjs setup">コピー</button>
+        </div>
+
+        <ol class="steps">
+          <li><strong>GAS Web アプリ URL</strong> を貼り付けて Enter</li>
+          <li><strong>個人トークン</strong> を貼り付けて Enter</li>
+        </ol>
+
+        <div class="callout is-green">
+          <strong><code>接続成功! 作業者名: ○○ / 本日の投入: 0件（残り 50件）</code></strong>
+          と表示されれば準備完了です！<br />
+          スプレッドシートを開く必要はありません。次回からはステップ 2 だけ行います。
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span class="step-num">2</span>毎日の作業手順（コマンド 1 つで完結）</h2>
+        <ol class="steps">
+          <li>
+            <strong>Claude Code</strong> を開き、この <code>worker-kit</code> フォルダを開きます（ターミナルなら
+            <code>claude</code> と入力）。
+          </li>
+          <li>チャット欄に次のコマンドを入力して送信するだけです。</li>
+        </ol>
+
+        <div class="cmd-box">
+          <code>/scout 10</code>
+          <button type="button" class="copy-btn" data-copy="/scout 10">コピー</button>
+        </div>
+
+        <p class="muted" style="margin-top: 6px; font-size: 13.5px">
+          ※ 件数は自由に変えられます（例: <code>/scout 5</code>、<code>/scout 15</code>）。<br />
+          ※ ジャンルを絞ることもできます（例: <code>/scout 5 coffee</code>、<code>/scout 5 camp</code>）。<br />
+          ※ <strong>毎回新しい会話で始めてください</strong>（前の会話が残っていたら <code>/clear</code> と入力してから
+          <code>/scout</code>）。会話が長いほど Claude の使用量が増え、上限に早く届きます。
+        </p>
+
+        <div class="genre-grid">
+          <div class="genre-item"><code>gadget</code> ガジェット全般</div>
+          <div class="genre-item"><code>ai_device</code> AI機器・ウェアラブル</div>
+          <div class="genre-item"><code>coffee</code> コーヒー器具</div>
+          <div class="genre-item"><code>camp</code> キャンプ・アウトドア</div>
+          <div class="genre-item"><code>home_kitchen</code> 家電・キッチン</div>
+          <div class="genre-item"><code>other</code> その他注目プロダクト</div>
+        </div>
+
+        <div class="flow">
+          <div class="flow-step"><strong>1. 重複チェック</strong>他の方や既存リストと被らないよう自動照合</div>
+          <div class="flow-step"><strong>2. 未上陸裏取り</strong>日本正規店・Makuake・国内EC・カタカナ名を調査</div>
+          <div class="flow-step">
+            <strong>3. 連絡先・規制</strong>公式サイトの公開メール（掲載URL付き）やフォームを取得
+          </div>
+          <div class="flow-step">
+            <strong>4. 自動登録</strong>検証を通った商品だけを自動でスプレッドシート候補欄へ送信
+          </div>
+        </div>
+
+        <div class="callout">
+          <strong>自動的に精度が上がります：</strong><br />
+          過去の承認例・却下理由・管理者からの最新リサーチ指針は、<code>/scout</code>
+          を実行するたびに自動で読み込まれます。ZIP を取り直す必要はありません。
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span class="step-num">3</span>ルールと注意点</h2>
+        <div class="callout is-amber" style="margin-top: 0">
+          <ul style="margin: 0; padding-left: 18px">
+            <li>
+              <strong>個人トークンや <code>.env</code> ファイルは他の人に共有しないでください。</strong>
+            </li>
+            <li>
+              Claude Code
+              が確認の許可を求めたら、内容を見て問題なければ許可してください（必要な検索・投入スクリプトはあらかじめ許可設定済みです）。
+            </li>
+            <li>
+              登録された商品は確認を挟まずにそのまま営業リストに入り、営業メールが送られます。件数を稼ぐより、公式サイトと連絡先が確かな商品を登録することが大切です。
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><span class="step-num">?</span>困ったときの対処法（FAQ）</h2>
+
+        <details class="faq">
+          <summary>「node: command not found」や「node は認識されていません」と出る</summary>
+          <p>
+            Node.js がまだ入っていません。<a href="https://nodejs.org/" target="_blank" rel="noreferrer"
+              >https://nodejs.org/</a
+            >
+            から
+            <strong>LTS（推奨版）</strong>
+            をダウンロードしてインストールし、ターミナルを開き直してからもう一度実行してください。
+          </p>
+        </details>
+
+        <details class="faq">
+          <summary>「EPERM: process.cwd failed」と出る（Mac）</summary>
+          <p>
+            フォルダを入れ替えた後に古いターミナルのまま実行すると起きることがあります。一度ターミナルを閉じて開き直すか、<code
+              >cd フォルダパス</code
+            >
+            で入り直してから実行してください。
+          </p>
+        </details>
+
+        <details class="faq">
+          <summary>「認証に失敗しました」と出る</summary>
+          <p>
+            URL またはトークンのコピー時に前後の空白や欠けが入っている可能性があります。もう一度
+            <code>node scripts/scout.mjs setup</code>
+            を実行して入れ直してください。直らない場合は管理者にトークン再発行を依頼してください。
+          </p>
+        </details>
+
+        <details class="faq">
+          <summary>接続だけテストしたい・今日の残り件数を確認したい</summary>
+          <p>ターミナルで次を実行すると、今日の投入件数と残り枠を確認できます。</p>
+          <div class="cmd-box">
+            <code>node scripts/scout.mjs status</code>
+            <button type="button" class="copy-btn" data-copy="node scripts/scout.mjs status">コピー</button>
+          </div>
+        </details>
+
+        <details class="faq">
+          <summary>途中で止まって「web-fetch を使ってよいか」「このコマンドを実行してよいか」と聞かれた</summary>
+          <p>
+            内容が公式サイトの読み取りや
+            <code>node scripts/scout.mjs</code>
+            の実行なら許可して大丈夫です。何度も聞かれる場合は、キットが古い可能性があります。管理者から最新の ZIP
+            を受け取り、古いフォルダの <code>.env</code> を新しいフォルダへコピーしてから使ってください。
+          </p>
+        </details>
+
+        <details class="faq">
+          <summary>途中で返事が止まった・セッションが切れた</summary>
+          <p>
+            <code>/scout</code> は 5 件ごとに投入するので、それまでの分は登録済みです。もう一度
+            <code>/scout 残りの件数</code>
+            と入力すれば続きから進みます（登録済みの商品は重複チェックで自動的に除かれます）。
+          </p>
+        </details>
+
+        <details class="faq">
+          <summary>「本日の投入上限に達しました」と出た</summary>
+          <p>1 日あたりの上限件数に達しています。本日の作業は完了ですので、翌日以降にまた実行してください。</p>
+        </details>
+      </section>
+    </main>
+
+    <script>
+      document.querySelectorAll("[data-os]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const os = btn.dataset.os;
+          document
+            .querySelectorAll("[data-os]")
+            .forEach((b) => b.setAttribute("aria-selected", String(b.dataset.os === os)));
+          document.querySelectorAll("[data-os-panel]").forEach((p) => {
+            p.hidden = p.dataset.osPanel !== os;
+          });
+        });
+      });
+
+      document.querySelectorAll("[data-copy]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const text = btn.dataset.copy;
+          try {
+            await navigator.clipboard.writeText(text);
+          } catch {
+            const area = document.createElement("textarea");
+            area.value = text;
+            document.body.append(area);
+            area.select();
+            document.execCommand("copy");
+            area.remove();
+          }
+          const orig = btn.textContent;
+          btn.textContent = "コピーしました";
+          setTimeout(() => {
+            btn.textContent = orig;
+          }, 1500);
+        });
+      });
+    </script>
+  </body>
+</html>

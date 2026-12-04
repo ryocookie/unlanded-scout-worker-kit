@@ -1,0 +1,29 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(node scripts/scout.mjs *)",
+      "WebSearch",
+      "WebFetch",
+      "Agent(web-fetch)",
+      "Agent(general-purpose)",
+      "Read(.scout-tmp/**)",
+      "Write(.scout-tmp/**)",
+      "Edit(.scout-tmp/**)"
+    ],
+    "deny": [
+      "Read(.env)",
+      "WebFetch(domain:kickstarter.com)",
+      "WebFetch(domain:www.kickstarter.com)",
+      "WebFetch(domain:indiegogo.com)",
+      "WebFetch(domain:www.indiegogo.com)",
+      "WebFetch(domain:wadiz.kr)",
+      "WebFetch(domain:www.wadiz.kr)",
+      "WebFetch(domain:zeczec.com)",
+      "WebFetch(domain:www.zeczec.com)",
+      "WebFetch(domain:amazon.com)",
+      "WebFetch(domain:www.amazon.com)",
+      "WebFetch(domain:amazon.co.jp)",
+      "WebFetch(domain:www.amazon.co.jp)"
+    ]
+  }
+}
