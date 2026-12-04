@@ -3,7 +3,7 @@
  *
  * 同じ検索を繰り返すと同じ有名ブランドばかり出て、重複や日本上陸済みで落ちる。そこで「ジャンル × 探し先（言語）」の
  * 切り口を回し、前回の続きから出す。作業者ごとに出発点をずらし、作業者同士が同じ所を探さないようにする。
- * ジャンルは本リストで件数の少ないものから回す（GAS の context が返す categoryCounts）。
+ * ジャンルは本リストで件数の少ないものから回す（GAS の context が返す categoryCounts を GENRE_KEYWORDS で6ジャンルに寄せる）。
  */
 
 /** ジャンルの検索語（英語）。キーは GAS の INTAKE_GENRES / config/genres.yaml と同じ。 */
@@ -39,6 +39,46 @@ export const SOURCES = [
   { name: "ISPO・Ambiente などのアワード", query: "ISPO award {y} {g} OR ambiente {y} {g} innovation" },
 ];
 
+/**
+ * 本リストのカテゴリーは「ガジェット」「アウトドア」「生活家電」など自由な書き方なので、キーワードで6ジャンルに寄せる。
+ * 上から順に最初に当たったジャンル（「キッチンガジェット」は家電・キッチン、「アウトドア×AI」は AI 機器）。どれにも
+ * 当たらなければ other。
+ */
+export const GENRE_KEYWORDS = [
+  ["ai_device", ["AI", "ＡＩ"]],
+  ["coffee", ["コーヒー", "珈琲", "エスプレッソ"]],
+  ["camp", ["アウトドア", "キャンプ", "登山", "釣り"]],
+  [
+    "home_kitchen",
+    ["キッチン", "調理", "家電", "生活", "寝具", "睡眠", "インテリア", "家具", "照明", "ウォーターサーバー"],
+  ],
+  ["gadget", ["ガジェット", "スマホ", "カメラ", "PC", "オーディオ", "テクノロジー", "スマート", "電子"]],
+];
+
+/** @param {string} category @param {{ key: string; label: string }[]} genres @returns {string} ジャンルのキー */
+export function genreOfCategory(category, genres) {
+  const text = String(category || "").trim();
+  const exact = genres.find((g) => g.label === text);
+  if (exact) return exact.key;
+  for (const [key, words] of GENRE_KEYWORDS) {
+    if (words.some((w) => text.includes(w))) return key;
+  }
+  return "other";
+}
+
+/**
+ * カテゴリー別件数（GAS の categoryCounts）をジャンルのキー別に足し上げる。
+ * @param {Record<string, number>} categoryCounts @param {{ key: string; label: string }[]} genres
+ */
+export function countByGenre(categoryCounts, genres) {
+  const out = Object.fromEntries(genres.map((g) => [g.key, 0]));
+  for (const [category, n] of Object.entries(categoryCounts || {})) {
+    const key = genreOfCategory(category, genres);
+    out[key] = (out[key] ?? 0) + (Number(n) || 0);
+  }
+  return out;
+}
+
 /** 作業者名から出発点を決める（同じ名前なら毎回同じ）。 */
 export function workerOffset(worker, size) {
   let h = 0;
@@ -48,11 +88,12 @@ export function workerOffset(worker, size) {
 
 /**
  * ジャンルを本リストの件数が少ない順に並べる（同数なら元の順）。
- * @param {{ key: string; label: string }[]} genres @param {Record<string, number>} counts ラベル → 件数
+ * @param {{ key: string; label: string }[]} genres @param {Record<string, number>} categoryCounts カテゴリー → 件数
  */
-export function orderGenres(genres, counts = {}) {
+export function orderGenres(genres, categoryCounts = {}) {
+  const counts = countByGenre(categoryCounts, genres);
   return genres
-    .map((g, i) => ({ ...g, i, n: counts[g.label] ?? 0 }))
+    .map((g, i) => ({ ...g, i, n: counts[g.key] ?? 0 }))
     .toSorted((a, b) => a.n - b.n || a.i - b.i)
     .map(({ key, label }) => ({ key, label }));
 }
