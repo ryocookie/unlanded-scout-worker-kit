@@ -4,7 +4,14 @@
  * 同じ検索を繰り返すと同じ有名ブランドばかり出て、重複や日本上陸済みで落ちる。そこで「ジャンル × 探し先（言語）」の
  * 切り口を回し、前回の続きから出す。作業者ごとに出発点をずらし、作業者同士が同じ所を探さないようにする。
  * ジャンルは本リストで件数の少ないものから回す（GAS の context が返す categoryCounts を GENRE_KEYWORDS で6ジャンルに寄せる）。
+ *
+ * 各切り口には、コンサル提供「海外メーカーリサーチ一式」のジャンル別指針（GENRE_GUIDES）から
+ * 対象・入口・落ちやすい点と、C1 の前例（1,000万円超の実例 URL＋金額）を添える。
  */
+
+import { subGenresFor } from "./genre-guides.mjs";
+
+export { SUB_GENRES, formatPrecedentAmount, subGenresFor } from "./genre-guides.mjs";
 
 /** ジャンルの検索語（英語）。キーは GAS の INTAKE_GENRES / config/genres.yaml と同じ。 */
 export const GENRE_TERMS = {
@@ -17,10 +24,13 @@ export const GENRE_TERMS = {
 };
 
 /**
- * 探し先。数は「数+1 が 2・3・5 と互いに素」になる 16 にしてある（planAngles がジャンル×探し先の全組み合わせを回るため）。{g} はジャンルの検索語、{y} は今年。1回の検索で複数ブランドが見つかる一覧・まとめ・受賞ページを優先している。
+ * 探し先。数は「数+1 が 2・3・5 と互いに素」になる 18 にしてある（planAngles がジャンル×探し先の全組み合わせを回るため）。{g} はジャンルの検索語、{y} は今年。1回の検索で複数ブランドが見つかる一覧・まとめ・受賞ページを優先している。
+ * 先頭2つはコンサルの探し方（専門メディアのレビュー、卸・代理店募集の逆引き）に対応する。
  * Kickstarter / Indiegogo などは検索スニペットだけで見る（search_only）。
  */
 export const SOURCES = [
+  { name: "海外専門メディアのレビュー", query: "{g} review {y} techradar OR theverge OR engadget" },
+  { name: "卸・代理店募集の逆引き", query: '"{g}" "become a distributor" {y}' },
   { name: "Kickstarter（達成済み）", query: "kickstarter funded {g} {y}" },
   { name: "Gadget Flow などのまとめ", query: "best new {g} {y} roundup" },
   { name: "Indiegogo InDemand", query: "indiegogo indemand {g} {y}" },
@@ -102,7 +112,7 @@ export function orderGenres(genres, categoryCounts = {}) {
  * cursor から count 個の切り口を出す。
  * @param {{ genres: { key: string; label: string }[]; worker: string; cursor: number; count: number; year: number;
  *   genreKey?: string; counts?: Record<string, number> }} input
- * @returns {{ angles: { genre: string; source: string; query: string }[]; nextCursor: number }}
+ * @returns {{ angles: { genre: string; source: string; query: string; guide: { label: string; counts: { makuake: number; greenfunding: number; total: number }; targets: string; entrances: string; pitfalls: string; precedents: { name: string; url: string; amount: number }[] } | null }[]; nextCursor: number }}
  */
 export function planAngles({ genres, worker, cursor, count, year, genreKey = "", counts = {} }) {
   const pool = genreKey ? genres.filter((g) => g.key === genreKey) : orderGenres(genres, counts);
@@ -116,10 +126,23 @@ export function planAngles({ genres, worker, cursor, count, year, genreKey = "",
     const source = SOURCES[(offset + p) % size];
     const genre = pool[(p + Math.floor(p / size)) % pool.length];
     const term = GENRE_TERMS[genre.key] ?? genre.label;
+    // 同じジャンルでも毎回違うサブジャンル・前例を出し、似た検索の繰り返しを避ける
+    const subs = subGenresFor(genre.key);
+    const guide = subs.length > 0 ? subs[(cursor + k) % subs.length] : null;
     angles.push({
       genre: genre.label,
       source: source.name,
       query: source.query.replaceAll("{g}", term).replaceAll("{y}", String(year)),
+      guide: guide
+        ? {
+            label: guide.label,
+            counts: guide.counts,
+            targets: guide.targets,
+            entrances: guide.entrances,
+            pitfalls: guide.pitfalls,
+            precedents: guide.precedents,
+          }
+        : null,
     });
   }
   return { angles, nextCursor: cursor + count };

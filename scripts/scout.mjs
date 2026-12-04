@@ -25,7 +25,7 @@ import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import * as tls from "node:tls";
 import { fileURLToPath } from "node:url";
-import { planAngles } from "./plan.mjs";
+import { formatPrecedentAmount, planAngles } from "./plan.mjs";
 import { addTried, findTried, loadTried as loadTriedFrom } from "./tried.mjs";
 
 export { addTried, findTried, hostOf, normalizeBrand } from "./tried.mjs";
@@ -649,8 +649,24 @@ function cmdPlan(args) {
     counts: context.categoryCounts ?? {},
   });
   writeFileSync(ROTATION_PATH, `${JSON.stringify({ cursor: nextCursor })}\n`);
-  record(angles.map((a) => ({ type: "plan", reason: `${a.genre} / ${a.source} / ${a.query}` })));
-  printOut(angles.map((a, i) => `${i + 1}. [${a.genre}] ${a.source} — 検索例: ${a.query}`).join("\n"));
+  record(
+    angles.map((a) => ({
+      type: "plan",
+      reason: `${a.genre}${a.guide ? ` / ${a.guide.label}` : ""} / ${a.source} / ${a.query}`,
+    })),
+  );
+  const lines = [];
+  angles.forEach((a, i) => {
+    lines.push(`${i + 1}. [${a.genre}${a.guide ? `・${a.guide.label}` : ""}] ${a.source} — 検索例: ${a.query}`);
+    if (a.guide) {
+      const p = a.guide.precedents[0];
+      lines.push(`   対象: ${a.guide.targets}`);
+      lines.push(`   入口: ${a.guide.entrances}`);
+      lines.push(`   落とし穴: ${a.guide.pitfalls}`);
+      if (p) lines.push(`   C1の前例: ${p.name} ${formatPrecedentAmount(p.amount)} ${p.url}`);
+    }
+  });
+  printOut(lines.join("\n"));
 }
 
 function cmdSkip(args) {
