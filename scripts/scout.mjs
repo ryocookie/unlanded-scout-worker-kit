@@ -25,7 +25,9 @@ import { createInterface } from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import * as tls from "node:tls";
 import { fileURLToPath } from "node:url";
+import { formatCheck, formatSubmit } from "./format.mjs";
 import { formatPrecedentAmount, planAngles } from "./plan.mjs";
+export { formatCheck, formatSubmit } from "./format.mjs";
 import { addTried, findTried, loadTried as loadTriedFrom } from "./tried.mjs";
 
 export { addTried, findTried, hostOf, normalizeBrand } from "./tried.mjs";
@@ -43,6 +45,11 @@ const DEFAULT_PLAN_COUNT = 4;
 /** 今回の /scout の記録（runlog.mjs）。report で送ったら消す。 */
 const RUN_PATH = resolve(TMP_DIR, "run.json");
 const GIT_TIMEOUT_MS = 30_000;
+/**
+ * 投入先（apps-script/intake.gs の INTAKE_VERSION）に必要な版。古い版のまま残ったデプロイで受け付けると、本リストに
+ * 入らず「リサーチ候補」に未確認で溜まる（2026-12-04 に実際に起きた）ため、古ければ投入しない。
+ */
+export const REQUIRED_INTAKE_VERSION = 2;
 /** キットのリポジトリの origin に含まれる名前（公開のキット用リポジトリ・本体リポジトリの両方）。 */
 const KIT_REPO_MARK = "unlanded-scout";
 
@@ -402,34 +409,6 @@ export function loadTried(path = TRIED_PATH, now = new Date()) {
   return loadTriedFrom(path, now);
 }
 
-// ---- 出力は短く（Claude が読む量＝トークンを減らす）。1件1行、必要な情報だけ。 ----
-
-/** @param {{ brand: string; duplicate: boolean; reason?: string; triedBefore?: string }[]} results */
-export function formatCheck(results) {
-  const lines = results.map((r) => {
-    if (r.duplicate) return `DUP   ${r.brand} — ${r.reason ?? "重複"}`;
-    if (r.triedBefore) return `TRIED ${r.brand} — ${r.triedBefore}`;
-    return `OK    ${r.brand}`;
-  });
-  const ok = results.filter((r) => !r.duplicate && !r.triedBefore).length;
-  return [...lines, `→ ${results.length}件中 調べてよい候補 ${ok}件（OK のものだけ調べる）`].join("\n");
-}
-
-/** @param {Awaited<ReturnType<typeof submitInChunks>>} res */
-export function formatSubmit(res) {
-  const lines = [
-    ...res.accepted.map((a) => `+ ${a.brand}${a.mainRow ? ` → 本リスト ${a.mainRow}行目` : ""}`),
-    ...res.rejected.map((r) => `- ${r.brand}: ${(r.errors ?? []).join(" / ")}`),
-  ];
-  if (!res.ok) {
-    lines.push(`! 送信エラー: ${res.error}`);
-    lines.push(`! 未送信: ${res.unsent.map((u) => u.brand).join(", ")}（この分だけ新しいファイルにして再投入）`);
-  }
-  const today =
-    res.submittedToday === undefined ? "" : ` / 本日 ${res.submittedToday}件（残り ${res.remainingToday}件）`;
-  return [`登録 ${res.accepted.length}件 / 却下 ${res.rejected.length}件${today}`, ...lines].join("\n");
-}
-
 /**
  * check の引数: "Brand|https://..." を並べる / --brand と --hp / JSON ファイル。
  * @param {string[]} args @returns {{ brand: string; hp: string }[] | { file: string }}
@@ -501,6 +480,13 @@ export function updateKit(root = KIT_ROOT, run = execFileSync) {
   } catch {
     return "skipped";
   }
+}
+
+/** 投入先が古い版なら、その理由を返す（新しければ ""）。 @param {{ intakeVersion?: unknown }} res */
+export function staleIntakeReason(res) {
+  const version = Number(res?.intakeVersion ?? 0) || 0;
+  if (version >= REQUIRED_INTAKE_VERSION) return "";
+  return `投入先の Apps Script が古い版です（版 ${version}、必要なのは ${REQUIRED_INTAKE_VERSION} 以上）。このまま投入すると営業リストに入りません。管理者に「Apps Script のデプロイを最新にしてほしい」と連絡し、作業を止めてください。`;
 }
 
 function printOut(text) {
@@ -577,6 +563,11 @@ async function cmdStatus() {
   const cachePath = resolve(TMP_DIR, "context.json");
   writeFileSync(cachePath, `${JSON.stringify(res)}\n`);
   saveRun(RUN_PATH, newRun());
+  const stale = staleIntakeReason(res);
+  if (stale) {
+    printOut(`中断: ${stale}`);
+    process.exitCode = 1;
+  }
   if (kit === "updated") {
     printOut("キットを最新版に更新しました。.claude/skills/scout/SKILL.md を Read で読み直してから続けてください。");
   }
@@ -740,6 +731,15 @@ async function cmdSubmit(args) {
         ...localInvalid.map((v) => `- ${v.brand}: ${v.errors.join(" / ")}`),
       ].join("\n"),
     );
+    process.exitCode = 1;
+    return;
+  }
+
+  // 古い版の投入先では本リストに入らないので送らない（status が保存した版で判断する）
+  const contextPath = resolve(TMP_DIR, "context.json");
+  const stale = existsSync(contextPath) ? staleIntakeReason(JSON.parse(readFileSync(contextPath, "utf8"))) : "";
+  if (stale) {
+    printOut(`送信を中止しました: ${stale}`);
     process.exitCode = 1;
     return;
   }
