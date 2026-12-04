@@ -21,7 +21,7 @@ Claude Code を使って「海外の日本未上陸プロダクト調査 → ス
 
 ### Claude アプリで（おすすめ・ターミナル不要）
 
-1. Claude のデスクトップアプリ（https://claude.ai/download）で **Claude Code（「Code」）** を開き、作業用のフォルダ（例: 書類フォルダ）を選びます。
+1. Claude のデスクトップアプリ（https://claude.ai/download）で **Claude Code（「Code」）** を開き、作業用のフォルダ（例: 書類フォルダ）を選びます。**クラウドの環境ではなく、自分のパソコン上（ローカル）のフォルダを選んでください。クラウドの環境からは投入先（script.google.com）に接続できません。**
 2. 管理者から届いた案内文の **「Claude アプリに送る文」** をそのまま送信します。Claude がキットの取得と URL・トークンの設定を行います（許可を求められたら許可）。
 3. `接続成功! 作業者名: ○○` と返ってきたら、Claude Code で `unlanded-scout-worker-kit` フォルダを開き直します（このフォルダで開かないと `/scout` が使えません）。
 

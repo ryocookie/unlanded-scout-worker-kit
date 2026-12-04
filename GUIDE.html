@@ -363,7 +363,10 @@
             >）と Node.js・Git を入れます（上の「はじめに準備するもの」）。
           </li>
           <li>
-            アプリで <strong>Claude Code（「Code」）</strong> を開き、作業用のフォルダ（例: 書類フォルダ）を選びます。
+            アプリで <strong>Claude Code（「Code」）</strong> を開き、作業用のフォルダ（例:
+            書類フォルダ）を選びます。<strong
+              >クラウドの環境ではなく、自分のパソコン上（ローカル）のフォルダを選んでください。クラウドの環境からは投入先（script.google.com）に接続できません。</strong
+            >
           </li>
           <li>
             管理者から届いた案内文の
@@ -565,6 +568,15 @@
             で受け取ったキットなら、「初回セットアップ」の
             <code>git clone</code> で取り直し、古いフォルダの
             <code>.env</code> を新しいフォルダへコピーしてから使ってください。
+          </p>
+        </details>
+
+        <details class="faq">
+          <summary>「ENOTFOUND script.google.com」と出て接続できない</summary>
+          <p>
+            Claude Code がクラウドの環境で動いています（外への通信が制限されています）。Claude
+            アプリの「Code」で、自分のパソコン上（ローカル）のフォルダを選んで始め直し、「Claude
+            アプリに送る文」をもう一度送ってください。
           </p>
         </details>
 
