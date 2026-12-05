@@ -63,3 +63,33 @@ export function findTried(list, brand, hp) {
   const host = hostOf(hp);
   return list.find((t) => (key && normalizeBrand(t.brand) === key) || (host && hostOf(t.hp) === host)) ?? null;
 }
+
+/**
+ * 投入先（GAS）の context が返す本人の見送り記録（mySkips。「リサーチログ」の skip）を、手元の記録と同じ形にして足す。
+ * クラウドの定期実行では毎回キットを取り直すので手元の .scout-tmp/tried.json が残らない。そのため前回までの見送りは
+ * ここから引き継ぐ。手元に同じブランドがあれば手元を優先する。古い投入先（mySkips 無し）なら手元だけ。
+ * @param {{ brand: string; hp: string; reason: string; at: string }[]} local @param {unknown} serverSkips @param {Date} [now]
+ */
+export function mergeServerSkips(local, serverSkips, now = new Date()) {
+  if (!Array.isArray(serverSkips)) return local;
+  const known = new Set(local.map((t) => normalizeBrand(t.brand)));
+  const merged = [...local];
+  for (const s of serverSkips) {
+    const brand = cleanStr(s?.brand);
+    const key = normalizeBrand(brand);
+    if (!key || known.has(key)) continue;
+    const at = jstStampToIso(cleanStr(s?.at));
+    if (!at || now.getTime() - Date.parse(at) >= TRIED_KEEP_DAYS * DAY_MS) continue;
+    known.add(key);
+    merged.push({ brand, hp: cleanStr(s?.hp), reason: cleanStr(s?.reason), at });
+  }
+  return merged;
+}
+
+/** "2026/12/04 10:05"（GAS の記録日時・日本時間）を ISO 文字列に。読めなければ ""。 @param {string} stamp */
+function jstStampToIso(stamp) {
+  const m = stamp.match(/^(\d{4})\/(\d{2})\/(\d{2})(?: (\d{2}):(\d{2}))?/);
+  if (!m) return "";
+  const ms = Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4] ?? "00"}:${m[5] ?? "00"}:00+09:00`);
+  return Number.isNaN(ms) ? "" : new Date(ms).toISOString();
+}

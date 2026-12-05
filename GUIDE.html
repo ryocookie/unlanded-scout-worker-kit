@@ -365,7 +365,8 @@
           <li>
             アプリで <strong>Claude Code（「Code」）</strong> を開き、作業用のフォルダ（例:
             書類フォルダ）を選びます。<strong
-              >クラウドの環境ではなく、自分のパソコン上（ローカル）のフォルダを選んでください。クラウドの環境からは投入先（script.google.com）に接続できません。</strong
+              >クラウドの環境ではなく、自分のパソコン上（ローカル）のフォルダを選んでください。クラウドの環境からは投入先（script.google.com）に接続できません（PCを閉じたまま自動で回す設定は
+              <a href="#schedule">2'</a> を見てください）。</strong
             >
           </li>
           <li>
@@ -512,6 +513,77 @@
         </div>
       </section>
 
+      <section class="card" id="schedule">
+        <h2><span class="step-num">2'</span>PCを閉じたまま自動で回す（定期実行・任意）</h2>
+        <p>
+          Claude の<strong>クラウドのスケジュールタスク</strong>を使うと、決めた時間に Claude のサーバー上で
+          <code>/scout</code> が自動で動きます。PCを開いておく必要も、毎回
+          <code>/scout</code> を押す必要もありません。時間・頻度・件数は自分で決められます（最短1時間おき）。
+        </p>
+        <ol class="steps">
+          <li>
+            いつもの <code>unlanded-scout-worker-kit</code> フォルダで、チャット欄に
+            <code>/auto</code> と送ります（<code>/scout</code>
+            を手元で実行すると、最後に「自動で回しますか？」と聞かれるので、そこで「設定する」を選んでも同じです）。
+          </li>
+          <li>
+            曜日・時刻・1回の件数・ジャンルを選ぶだけで、Claude がスケジュールを作ります（許可を求められたら許可）。
+          </li>
+          <li>
+            <strong>最初の1回だけ</strong>、Claude の案内に従ってブラウザで
+            <a href="https://claude.ai/code" target="_blank" rel="noopener">claude.ai/code</a>
+            を開き、環境の設定（歯車）の <strong>Network access</strong> に次の2行を追加して保存します。<br />
+            <code>script.google.com</code><br /><code>script.googleusercontent.com</code>
+          </li>
+          <li>
+            Claude が試しに1回動かすので、5分ほどしたら
+            <code>/auto 確認</code> と送ってください。うまく動いていれば完了です。
+          </li>
+        </ol>
+
+        <div class="cmd-box">
+          <code>/auto</code>
+          <button type="button" class="copy-btn" data-copy="/auto">コピー</button>
+        </div>
+
+        <p class="muted" style="margin-top: 6px; font-size: 13.5px">
+          ※ 時間や件数を変えたいとき: <code>/auto 変更</code> ／ 止めたいとき: <code>/auto 停止</code>（再開は
+          <code>/auto 再開</code>）／ 動いたか見たいとき: <code>/auto 確認</code><br />
+          ※ 完全に消したいときは
+          <a href="https://claude.ai/code/routines" target="_blank" rel="noopener">claude.ai/code/routines</a>
+          から削除できます。
+        </p>
+
+        <div class="callout is-amber">
+          <ul style="margin: 0; padding-left: 18px">
+            <li>
+              自動実行も
+              <strong>あなたの Claude プランの使用量</strong>から使われます。上限に届くとその回は動きません。最初は 1 日
+              1〜2 回から始めてください。
+            </li>
+            <li>1 日の投入上限（通常 50 件）は手動と合わせて数えられます。上限に達した回は何もせずに終わります。</li>
+          </ul>
+        </div>
+
+        <details class="faq">
+          <summary>/auto が使えないとき（手動で設定する）</summary>
+          <ol class="steps">
+            <li>
+              <a href="https://claude.ai/code" target="_blank" rel="noopener">claude.ai/code</a> で GitHub
+              と連携し、環境の設定の Network access に上の2行を追加、Environment variables に
+              <code>INTAKE_URL=…</code> と <code>INTAKE_TOKEN=…</code>（管理者から届いた URL
+              とトークン）を入れて保存します。
+            </li>
+            <li>
+              <a href="https://claude.ai/code/routines" target="_blank" rel="noopener">claude.ai/code/routines</a> で
+              New task → 手動で設定: プロンプト <code>/scout 10</code>、リポジトリ
+              <code>ryocookie/unlanded-scout-worker-kit</code>、その環境、スケジュールを選んで保存し、Run now
+              で試します。
+            </li>
+          </ol>
+        </details>
+      </section>
+
       <section class="card">
         <h2><span class="step-num">3</span>ルールと注意点</h2>
         <div class="callout is-amber" style="margin-top: 0">
@@ -588,9 +660,10 @@
         <details class="faq">
           <summary>「ENOTFOUND script.google.com」と出て接続できない</summary>
           <p>
-            Claude Code がクラウドの環境で動いています（外への通信が制限されています）。Claude
+            Claude Code がクラウドの環境で動いています（外への通信が制限されています）。手動で作業するなら、Claude
             アプリの「Code」で、自分のパソコン上（ローカル）のフォルダを選んで始め直し、「Claude
-            アプリに送る文」をもう一度送ってください。
+            アプリに送る文」をもう一度送ってください。定期実行（<a href="#schedule">2'</a>）なら、環境の設定の Network
+            access に <code>script.google.com</code> と <code>script.googleusercontent.com</code> を追加してください。
           </p>
         </details>
 

@@ -2,6 +2,7 @@
   "permissions": {
     "allow": [
       "Bash(node scripts/scout.mjs *)",
+      "Skill(schedule)",
       "WebSearch",
       "WebFetch",
       "Agent(web-fetch)",

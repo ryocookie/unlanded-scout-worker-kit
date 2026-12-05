@@ -13,6 +13,7 @@
  *   node scripts/scout.mjs validate .scout-tmp/batch.json
  *   node scripts/scout.mjs report --note "伸びなかった理由の一言"
  *   node scripts/scout.mjs update
+ *   node scripts/scout.mjs cloud-prompt --count 10 --genre coffee
  *   node scripts/scout.mjs submit .scout-tmp/batch.json
  */
 
@@ -28,9 +29,9 @@ import { fileURLToPath } from "node:url";
 import { formatCheck, formatSubmit } from "./format.mjs";
 import { formatPrecedentAmount, planAngles } from "./plan.mjs";
 export { formatCheck, formatSubmit } from "./format.mjs";
-import { addTried, findTried, loadTried as loadTriedFrom } from "./tried.mjs";
+import { addTried, findTried, loadTried as loadTriedFrom, mergeServerSkips } from "./tried.mjs";
 
-export { addTried, findTried, hostOf, normalizeBrand } from "./tried.mjs";
+export { addTried, findTried, hostOf, mergeServerSkips, normalizeBrand } from "./tried.mjs";
 import { loadRun, newRun, reportPayload, saveRun, withEntries } from "./runlog.mjs";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
@@ -171,6 +172,11 @@ const LOCAL_CERT_ERROR_CODES = new Set([
 ]);
 
 /** @param {unknown} err @returns {string} */
+/** クラウドの環境で投入先が許可されていないときに出るエラー。 */
+const NETWORK_BLOCKED_CODES = new Set(["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED"]);
+const NETWORK_BLOCKED_HINT =
+  "クラウドの環境で動いている場合: 環境の設定の「Network access」の許可ドメインに script.google.com と script.googleusercontent.com を追加してください（GUIDE.html「PCを閉じたまま自動で回す」）。";
+
 function errorCauseCode(err) {
   if (!err || typeof err !== "object") return "";
   const rec = /** @type {{ code?: unknown; cause?: { code?: unknown } }} */ (err);
@@ -291,7 +297,11 @@ function requestWithCurl(targetUrl, bodyText) {
  * @param {(input: string, init?: RequestInit) => Promise<Response>} [fetchFn]
  */
 export async function postGas(url, payload, fetchFn = globalThis.fetch) {
-  if (!url) throw new Error("INTAKE_URL が未設定です。先に `node scripts/scout.mjs setup` を実行してください");
+  if (!url) {
+    throw new Error(
+      "INTAKE_URL が未設定です。先に `node scripts/scout.mjs setup` を実行してください（クラウドの定期実行では、環境の「Environment variables」に INTAKE_URL と INTAKE_TOKEN を入れてください）",
+    );
+  }
   if (!payload.token) {
     throw new Error("INTAKE_TOKEN が未設定です。先に `node scripts/scout.mjs setup` を実行してください");
   }
@@ -598,7 +608,7 @@ async function cmdCheck(args) {
     throw new Error('使い方: node scripts/scout.mjs check "Brand|https://..." "Brand2|https://..."');
   }
   const res = await checkInChunks((payload) => postGas(cfg.intakeUrl, { token: cfg.intakeToken, ...payload }), items);
-  const tried = loadTried();
+  const tried = mergeServerSkips(loadTried(), readContextCache()?.mySkips);
   const results = res.results.map((r) => {
     const hit = findTried(tried, r.brand, r.hp);
     return hit ? { ...r, triedBefore: `${hit.at.slice(0, 10)} に見送り: ${hit.reason}` } : r;
@@ -614,6 +624,31 @@ async function cmdCheck(args) {
   printOut(formatCheck(results));
 }
 
+/** status が保存した投入先の context（.scout-tmp/context.json）。無い・壊れていれば null。 */
+function readContextCache() {
+  try {
+    return JSON.parse(readFileSync(resolve(TMP_DIR, "context.json"), "utf8"));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * plan の続きの位置。手元の rotation.json があればそれ。無ければ（初回・クラウドの定期実行で毎回取り直したとき）
+ * 投入先が数えた本人のこれまでの切り口の数（myPlanCount）から続ける。どちらも無ければ 0。
+ * @param {string} rotationText @param {{ myPlanCount?: unknown } | null} context
+ */
+export function startCursor(rotationText, context) {
+  try {
+    const local = Number(JSON.parse(rotationText).cursor);
+    if (Number.isFinite(local) && local >= 0) return local;
+  } catch {
+    // 手元の記録が無い・壊れている
+  }
+  const server = Number(context?.myPlanCount);
+  return Number.isFinite(server) && server > 0 ? Math.floor(server) : 0;
+}
+
 function cmdPlan(args) {
   let genreKey = "";
   let count = DEFAULT_PLAN_COUNT;
@@ -624,12 +659,13 @@ function cmdPlan(args) {
   const contextPath = resolve(TMP_DIR, "context.json");
   if (!existsSync(contextPath)) throw new Error("先に node scripts/scout.mjs status を実行してください");
   const context = JSON.parse(readFileSync(contextPath, "utf8"));
-  let cursor = 0;
+  let rotationText = "";
   try {
-    cursor = Number(JSON.parse(readFileSync(ROTATION_PATH, "utf8")).cursor) || 0;
+    rotationText = readFileSync(ROTATION_PATH, "utf8");
   } catch {
-    cursor = 0;
+    rotationText = "";
   }
+  const cursor = startCursor(rotationText, context);
   const { angles, nextCursor } = planAngles({
     genres: context.genres ?? [],
     worker: context.worker ?? "",
@@ -686,6 +722,46 @@ async function cmdReport(args) {
   }
   const sent = await sendRun(loadConfig(), note);
   printOut(sent > 0 || note ? `記録を送りました（${sent}件）` : "送る記録はありません");
+}
+
+/** /scout のジャンル指定に使えるキー（GAS の INTAKE_GENRES と同じ）。 */
+const GENRE_KEYS = ["gadget", "ai_device", "coffee", "camp", "home_kitchen", "other"];
+/** 定期実行1回あたりの件数の上限（1回のセッションが長くなりすぎないように）。 */
+const CLOUD_MAX_COUNT = 20;
+
+/**
+ * クラウドのスケジュールタスク（/auto）に保存するプロンプト。クラウドでは毎回キットを取り直して .env が無いので、
+ * 最初に setup で URL とトークンを入れてから /scout の手順を最後まで進める。見ている人はいないので質問しない。
+ * @param {{ url: string; token: string; count: number; genre: string }} opts
+ */
+export function buildCloudPrompt({ url, token, count, genre }) {
+  const n = Math.max(1, Math.min(CLOUD_MAX_COUNT, Math.floor(Number(count)) || 10));
+  if (genre && !GENRE_KEYS.includes(genre)) {
+    throw new Error(`ジャンルは ${GENRE_KEYS.join(" / ")} のどれかにしてください`);
+  }
+  if (!url || !HTTP_URL_RE.test(url) || !token) {
+    throw new Error("URL とトークンが未設定です。先に `node scripts/scout.mjs setup` を実行してください");
+  }
+  const args = genre ? `${n} ${genre}` : `${n}`;
+  return [
+    "これは海外商品リサーチの定期実行です（クラウドのスケジュールタスク）。見ている人はいないので、途中で質問や確認をせず最後まで進めてください。",
+    "",
+    "1. このリポジトリのルートで次のコマンドを1回だけ実行する（URL とトークンは返答・記録に書き写さない）:",
+    `   node scripts/scout.mjs setup --url ${url} --token ${token}`,
+    "   「接続成功」と出なければ、出たエラーを1行で書いて終える（ENOTFOUND なら、環境の Network access に script.google.com と script.googleusercontent.com を追加する必要がある、と書く）。",
+    `2. .claude/skills/scout/SKILL.md を Read で読み、引数「${args}」で /scout の手順を最後（ステップ 7 の report と完了報告）まで実行する。`,
+  ].join("\n");
+}
+
+function cmdCloudPrompt(args) {
+  let count = 10;
+  let genre = "";
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === "--count") count = Number(args[++i]);
+    else if (args[i] === "--genre") genre = cleanStr(args[++i]);
+  }
+  const cfg = loadConfig();
+  printOut(buildCloudPrompt({ url: cfg.intakeUrl, token: cfg.intakeToken, count, genre }));
 }
 
 function cmdUpdate() {
@@ -774,7 +850,8 @@ async function main() {
   node scripts/scout.mjs validate <batch.json>
   node scripts/scout.mjs submit <batch.json>
   node scripts/scout.mjs report --note "伸びなかった理由の一言"
-  node scripts/scout.mjs update`);
+  node scripts/scout.mjs update
+  node scripts/scout.mjs cloud-prompt --count 10 [--genre coffee]`);
     return;
   }
   if (command === "setup") return cmdSetup(args);
@@ -784,6 +861,7 @@ async function main() {
   if (command === "skip") return cmdSkip(args);
   if (command === "report") return cmdReport(args);
   if (command === "update") return cmdUpdate();
+  if (command === "cloud-prompt") return cmdCloudPrompt(args);
   if (command === "validate") return cmdValidate(args);
   if (command === "submit") return cmdSubmit(args);
   throw new Error(`不明なコマンドです: ${command}`);
@@ -793,6 +871,7 @@ const isDirectRun = process.argv[1] && resolve(process.argv[1]) === fileURLToPat
 if (isDirectRun) {
   main().catch((err) => {
     printErr(`エラー: ${formatError(err)}`);
+    if (NETWORK_BLOCKED_CODES.has(errorCauseCode(err))) printErr(NETWORK_BLOCKED_HINT);
     process.exitCode = 1;
   });
 }
