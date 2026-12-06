@@ -523,7 +523,7 @@
         <ol class="steps">
           <li>
             いつもの <code>unlanded-scout-worker-kit</code> フォルダで、チャット欄に
-            <code>/auto</code> と送ります（<code>/scout</code>
+            <code>/scout-auto</code> と送ります（<code>/scout</code>
             を手元で実行すると、最後に「自動で回しますか？」と聞かれるので、そこで「設定する」を選んでも同じです）。
           </li>
           <li>
@@ -537,18 +537,19 @@
           </li>
           <li>
             Claude が試しに1回動かすので、5分ほどしたら
-            <code>/auto 確認</code> と送ってください。うまく動いていれば完了です。
+            <code>/scout-auto 確認</code> と送ってください。うまく動いていれば完了です。
           </li>
         </ol>
 
         <div class="cmd-box">
-          <code>/auto</code>
-          <button type="button" class="copy-btn" data-copy="/auto">コピー</button>
+          <code>/scout-auto</code>
+          <button type="button" class="copy-btn" data-copy="/scout-auto">コピー</button>
         </div>
 
         <p class="muted" style="margin-top: 6px; font-size: 13.5px">
-          ※ 時間や件数を変えたいとき: <code>/auto 変更</code> ／ 止めたいとき: <code>/auto 停止</code>（再開は
-          <code>/auto 再開</code>）／ 動いたか見たいとき: <code>/auto 確認</code><br />
+          ※ 時間や件数を変えたいとき: <code>/scout-auto 変更</code> ／ 止めたいとき:
+          <code>/scout-auto 停止</code>（再開は <code>/scout-auto 再開</code>）／ 動いたか見たいとき:
+          <code>/scout-auto 確認</code><br />
           ※ 完全に消したいときは
           <a href="https://claude.ai/code/routines" target="_blank" rel="noopener">claude.ai/code/routines</a>
           から削除できます。
@@ -566,7 +567,12 @@
         </div>
 
         <details class="faq">
-          <summary>/auto が使えないとき（手動で設定する）</summary>
+          <summary>/scout-auto が使えないとき（手動で設定する）</summary>
+          <p>
+            まず、Claude Code でキットのフォルダを開き直し、新しい会話で
+            <code>/scout-auto</code>
+            を試してください（キットが更新される前に始めた会話では、新しいコマンドが読み込まれていません）。それでも使えなければ次の手順で設定します。
+          </p>
           <ol class="steps">
             <li>
               <a href="https://claude.ai/code" target="_blank" rel="noopener">claude.ai/code</a> で GitHub

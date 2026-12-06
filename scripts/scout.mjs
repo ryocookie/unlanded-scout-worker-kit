@@ -579,7 +579,9 @@ async function cmdStatus() {
     process.exitCode = 1;
   }
   if (kit === "updated") {
-    printOut("キットを最新版に更新しました。.claude/skills/scout/SKILL.md を Read で読み直してから続けてください。");
+    printOut(
+      "キットを最新版に更新しました。.claude/skills/scout/SKILL.md を Read で読み直してから続けてください。新しく増えたコマンド（/scout-auto など）は、Claude Code でこのフォルダを開き直したあとの新しい会話から使えます（完了報告でそう伝える）。",
+    );
   }
   // 1行の JSON（字下げなし）。既存ブランド一覧は大きいので出さない（check で照会する）。
   printOut(
@@ -730,7 +732,7 @@ const GENRE_KEYS = ["gadget", "ai_device", "coffee", "camp", "home_kitchen", "ot
 const CLOUD_MAX_COUNT = 20;
 
 /**
- * クラウドのスケジュールタスク（/auto）に保存するプロンプト。クラウドでは毎回キットを取り直して .env が無いので、
+ * クラウドのスケジュールタスク（/scout-auto）に保存するプロンプト。クラウドでは毎回キットを取り直して .env が無いので、
  * 最初に setup で URL とトークンを入れてから /scout の手順を最後まで進める。見ている人はいないので質問しない。
  * @param {{ url: string; token: string; count: number; genre: string }} opts
  */

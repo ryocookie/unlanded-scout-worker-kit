@@ -203,8 +203,8 @@ node scripts/scout.mjs report --note "伸びなかった理由・詰まった所
 
 1. `.scout-tmp/auto.json` を Read する。あれば（設定済み・断られた）何もしない。
 2. 無ければ `AskUserQuestion` で1問だけ聞く: 「次からは PC を閉じたまま、決めた時間に自動でリサーチを回せます。設定しますか？（質問に答えるだけ・約3分）」 — 「設定する」/「今はしない」。
-3. 「設定する」なら `.claude/skills/auto/SKILL.md` を Read し、その「設定・変更の手順」に進む。作れたら `.scout-tmp/auto.json` に `{"status":"set"}` を Write する。
-4. 「今はしない」なら `.scout-tmp/auto.json` に `{"status":"declined"}` を Write し、「あとで設定したくなったら `/auto` と送ってください」と伝えて終える。
+3. 「設定する」なら `.claude/skills/scout-auto/SKILL.md` を Read し、その「設定・変更の手順」に進む。作れたら `.scout-tmp/auto.json` に `{"status":"set"}` を Write する。
+4. 「今はしない」なら `.scout-tmp/auto.json` に `{"status":"declined"}` を Write し、「あとで設定したくなったら `/scout-auto` と送ってください」と伝えて終える。
 
 ---
 
