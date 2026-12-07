@@ -61,11 +61,11 @@ const JP_STATUSES = new Set(["not_landed", "parallel_import_only"]);
 const SUBMIT_CHUNK = 20;
 const CHECK_CHUNK = 50;
 
-/** @param {string} text @returns {Record<string, string>} */
+/** @param {string | null | undefined} text @returns {Record<string, string>} */
 export function parseEnvText(text) {
   /** @type {Record<string, string>} */
   const out = {};
-  for (const rawLine of String(text || "").split(/\r?\n/)) {
+  for (const rawLine of (text ?? "").split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line || line.startsWith("#")) continue;
     const eq = line.indexOf("=");
@@ -179,9 +179,16 @@ const NETWORK_BLOCKED_HINT =
 
 function errorCauseCode(err) {
   if (!err || typeof err !== "object") return "";
-  const rec = /** @type {{ code?: unknown; cause?: { code?: unknown } }} */ (err);
-  if (typeof rec.cause?.code === "string") return rec.cause.code;
-  if (typeof rec.code === "string") return rec.code;
+  if (
+    "cause" in err &&
+    err.cause &&
+    typeof err.cause === "object" &&
+    "code" in err.cause &&
+    typeof err.cause.code === "string"
+  ) {
+    return err.cause.code;
+  }
+  if ("code" in err && typeof err.code === "string") return err.code;
   return "";
 }
 
@@ -192,12 +199,20 @@ export function isLocalCertError(err) {
 
 /** @param {unknown} err @returns {string} */
 export function formatError(err) {
-  if (!(err instanceof Error)) return String(err);
-  const cause = /** @type {{ code?: unknown; message?: unknown } | undefined} */ (err.cause);
+  if (!(err instanceof Error)) {
+    if (err === null || err === undefined) return String(err);
+    return typeof err === "string"
+      ? err
+      : typeof err === "number" || typeof err === "boolean"
+        ? String(err)
+        : (JSON.stringify(err) ?? "unknown error");
+  }
+  const cause = err.cause;
   if (cause && typeof cause === "object") {
-    const code = typeof cause.code === "string" ? `${cause.code}: ` : "";
-    const msg = typeof cause.message === "string" ? cause.message : String(cause);
-    if (msg) return `${err.message} (${code}${msg})`;
+    const code = "code" in cause && typeof cause.code === "string" ? cause.code : "";
+    const msg = "message" in cause && typeof cause.message === "string" ? cause.message : "";
+    const detail = code && msg ? `${code}: ${msg}` : code || msg;
+    if (detail) return `${err.message} (${detail})`;
   }
   return err.message;
 }
@@ -211,8 +226,10 @@ export function formatError(err) {
  * @returns {Promise<{ status: number; text: string }>}
  */
 function requestWithSystemCa(targetUrl, bodyText, maxRedirects = 5) {
-  const getCa = /** @type {{ getCACertificates?: (type: string) => string[] }} */ (tls).getCACertificates;
-  const ca = typeof getCa === "function" ? [...getCa("default"), ...getCa("system")] : undefined;
+  const ca =
+    typeof tls.getCACertificates === "function"
+      ? [...tls.getCACertificates("default"), ...tls.getCACertificates("system")]
+      : undefined;
 
   /** @param {string} currentUrl @param {"POST" | "GET"} method @param {number} left @returns {Promise<{ status: number; text: string }>} */
   const send = (currentUrl, method, left) =>
@@ -386,7 +403,7 @@ export async function submitInChunks(post, items) {
     } catch (err) {
       const unsent = items.slice(offset).map((item, i) => ({
         index: offset + i,
-        brand: cleanStr(/** @type {{ brand?: unknown }} */ (item)?.brand),
+        brand: cleanStr(item && typeof item === "object" && "brand" in item ? item.brand : ""),
       }));
       return {
         ok: false,
@@ -472,8 +489,11 @@ async function sendRun(cfg, note) {
  * @returns {"updated" | "latest" | "skipped"}
  */
 export function updateKit(root = KIT_ROOT, run = execFileSync) {
-  const git = (args) =>
-    String(run("git", ["-C", root, ...args], { encoding: "utf8", timeout: GIT_TIMEOUT_MS, stdio: "pipe" })).trim();
+  /** @param {string[]} args */
+  const git = (args) => {
+    const out = run("git", ["-C", root, ...args], { encoding: "utf8", timeout: GIT_TIMEOUT_MS, stdio: "pipe" });
+    return (typeof out === "string" ? out : String(out)).trim();
+  };
   try {
     if (git(["rev-parse", "--is-inside-work-tree"]) !== "true") return "skipped";
     if (!git(["remote", "get-url", "origin"]).includes(KIT_REPO_MARK)) return "skipped";
@@ -734,7 +754,7 @@ const CLOUD_MAX_COUNT = 20;
 /**
  * クラウドのスケジュールタスク（/scout-auto）に保存するプロンプト。クラウドでは毎回キットを取り直して .env が無いので、
  * 最初に setup で URL とトークンを入れてから /scout の手順を最後まで進める。見ている人はいないので質問しない。
- * @param {{ url: string; token: string; count: number; genre: string }} opts
+ * @param {{ url: string; token: string; count: number | string; genre: string }} opts
  */
 export function buildCloudPrompt({ url, token, count, genre }) {
   const n = Math.max(1, Math.min(CLOUD_MAX_COUNT, Math.floor(Number(count)) || 10));

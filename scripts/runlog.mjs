@@ -59,14 +59,14 @@ export function withEntries(run, entries, now = new Date()) {
 
 /**
  * GAS へ送る形。多すぎるときは新しいものを残す。
- * @param {{ runId: string; startedAt: string; entries: object[] }} run @param {string} [note]
+ * @param {{ runId: string; startedAt: string; entries: object[] }} run @param {string | null} [note]
  */
 export function reportPayload(run, note = "") {
   return {
     action: "report",
     runId: run.runId,
     startedAt: run.startedAt,
-    note: String(note).trim().slice(0, 2000),
+    note: (note ?? "").trim().slice(0, 2000),
     entries: run.entries.slice(-MAX_REPORT_ENTRIES),
   };
 }

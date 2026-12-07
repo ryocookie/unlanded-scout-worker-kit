@@ -65,9 +65,9 @@ export const GENRE_KEYWORDS = [
   ["gadget", ["ガジェット", "スマホ", "カメラ", "PC", "オーディオ", "テクノロジー", "スマート", "電子"]],
 ];
 
-/** @param {string} category @param {{ key: string; label: string }[]} genres @returns {string} ジャンルのキー */
+/** @param {string | null | undefined} category @param {{ key: string; label: string }[]} genres @returns {string} ジャンルのキー */
 export function genreOfCategory(category, genres) {
-  const text = String(category || "").trim();
+  const text = (category ?? "").trim();
   const exact = genres.find((g) => g.label === text);
   if (exact) return exact.key;
   for (const [key, words] of GENRE_KEYWORDS) {
@@ -78,7 +78,7 @@ export function genreOfCategory(category, genres) {
 
 /**
  * カテゴリー別件数（GAS の categoryCounts）をジャンルのキー別に足し上げる。
- * @param {Record<string, number>} categoryCounts @param {{ key: string; label: string }[]} genres
+ * @param {Record<string, number | string> | null | undefined} categoryCounts @param {{ key: string; label: string }[]} genres
  */
 export function countByGenre(categoryCounts, genres) {
   const out = Object.fromEntries(genres.map((g) => [g.key, 0]));

@@ -284,7 +284,7 @@ export function subGenresFor(genreKey) {
 
 /**
  * 1,000万円超の前例を「1億2345万円」程度に短く表示する。
- * @param {number} amount
+ * @param {number | string} amount
  */
 export function formatPrecedentAmount(amount) {
   const n = Number(amount) || 0;
