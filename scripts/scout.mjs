@@ -772,6 +772,8 @@ export function buildCloudPrompt({ url, token, count, genre }) {
     `   node scripts/scout.mjs setup --url ${url} --token ${token}`,
     "   「接続成功」と出なければ、出たエラーを1行で書いて終える（ENOTFOUND なら、環境の Network access に script.google.com と script.googleusercontent.com を追加する必要がある、と書く）。",
     `2. .claude/skills/scout/SKILL.md を Read で読み、引数「${args}」で /scout の手順を最後（ステップ 7 の report と完了報告）まで実行する。`,
+    `3. 1ラウンドで終えない。今回の投入が ${n}件に届くか、3ラウンド続けて投入0件になるか、本日の残り枠が 0 になるまで、\`plan\` を実行し直して新しい切り口で探し続ける。候補が全部落ちたのは次のラウンドに進む理由で、終える理由ではない。`,
+    "4. サブエージェント（Agent ツール）はバックグラウンドにせず、結果を待ってから次へ進む（`run_in_background: false`）。結果待ちのまま返答を終えない。",
   ].join("\n");
 }
 
