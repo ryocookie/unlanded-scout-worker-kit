@@ -148,7 +148,7 @@ export function validateCandidateItem(raw) {
     ["facebook", "Facebook"],
     ["instagram", "Instagram"],
     ["linkedin", "Linkdin"],
-    ["cf", "CF"],
+    ["crowdfunding", "クラファン"],
     ["other", "その他参考"],
   ]) {
     const v = cleanStr(raw[field]);

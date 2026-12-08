@@ -153,7 +153,7 @@ Write ツールで `.scout-tmp/batch-<YYYYMMDD-HHMMSS>.json` に配列で書く:
     "product": "商品名（原語＋日本語補足）",
     "category": "コーヒー器具",
     "selling_point": "日本で売れる理由・フック（40〜100字の日本語）",
-    "crowdfunding": "Kickstarter (funded, $250k)",
+    "crowdfunding": "https://www.kickstarter.com/projects/example/example-roaster",
     "hp": "https://example.com",
     "email": "wholesale@example.com",
     "email_src": "https://example.com/contact",
@@ -162,7 +162,7 @@ Write ツールで `.scout-tmp/batch-<YYYYMMDD-HHMMSS>.json` に配列で書く:
     "instagram": "https://www.instagram.com/example/",
     "linkedin": "",
     "contact_form": "https://example.com/contact",
-    "cf": "",
+    "cf": "Kickstarter $250k / 1,200人",
     "other": "https://www.makuake.com/project/example/",
     "details": "特徴・スペック・現地定価$180・想定売値3.5万円・自社ストア販売あり（C8）・量産出荷済み（C6）",
     "notes": "C1 デロンギ リヴェリア 1.76億円 / 為替1ドル150円 / C4 公式店なし / C5 同型OEMなし / C9 差別化: ○○ / 評価B",
@@ -173,7 +173,7 @@ Write ツールで `.scout-tmp/batch-<YYYYMMDD-HHMMSS>.json` に配列で書く:
 ]
 ```
 
-- `category` は6ジャンルの日本語ラベル。該当しない項目は `""`。`cf` はクラファンのページ URL、`other` は C1 の前例・参考記事 URL。`notes` は社内向け（営業文面には使われない）なので、C1〜C9 の確認結果・為替・評価を残す。
+- `category` は6ジャンルの日本語ラベル。該当しない項目は `""`。`crowdfunding` はクラファンのキャンペーンページの URL（本リストの「クラファン」列）、`cf` はクラファンの実績メモ（「Kickstarter $250k / 1,200人」のように媒体・調達額・支援者数。本リストの「CF」列）。クラファン実績がなければ両方 `""`。`other` は C1 の前例・参考記事 URL。`notes` は社内向け（営業文面には使われない）なので、C1〜C9 の確認結果・為替・評価を残す。
 
 ```bash
 node scripts/scout.mjs submit .scout-tmp/batch-<timestamp>.json
