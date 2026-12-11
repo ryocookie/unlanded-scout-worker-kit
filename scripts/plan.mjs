@@ -108,22 +108,55 @@ export function orderGenres(genres, categoryCounts = {}) {
     .map(({ key, label }) => ({ key, label }));
 }
 
+/** これ以上照会した探し先だけ、重複の多さを判断する。 */
+const MIN_CHECKED = 20;
+/** 新しい候補（OK）の割合がこれより少ない探し先は、出し尽くしたとみなす。 */
+const MIN_FRESH_RATE = 0.6;
+/** 探し先の一覧を2周するうち1周だけ、出し尽くした探し先を休ませる（休ませたままだと、状況が変わっても気づけない）。 */
+const REST_EVERY = 2;
+
+/**
+ * 出し尽くした探し先の名前。全部がそうなら、休ませる意味がないので空。
+ * @param {Record<string, { checked?: number; fresh?: number }> | null | undefined} stats 投入先の sourceStats
+ */
+export function exhaustedSources(stats) {
+  const names = SOURCES.map((s) => s.name).filter((name) => {
+    const checked = Number(stats?.[name]?.checked) || 0;
+    const fresh = Number(stats?.[name]?.fresh) || 0;
+    return checked >= MIN_CHECKED && fresh / checked < MIN_FRESH_RATE;
+  });
+  return new Set(names.length < SOURCES.length ? names : []);
+}
+
+/** i 番目から見て最初の、出し尽くしていない探し先。 @param {number} i @param {Set<string>} exhausted */
+function freshSource(i, exhausted) {
+  const size = SOURCES.length;
+  for (let step = 0; step < size; step += 1) {
+    const source = SOURCES[(i + step) % size];
+    if (!exhausted.has(source.name)) return source;
+  }
+  return SOURCES[i % size];
+}
+
 /**
  * cursor から count 個の切り口を出す。
  * @param {{ genres: { key: string; label: string }[]; worker: string; cursor: number; count: number; year: number;
- *   genreKey?: string; counts?: Record<string, number> }} input
+ *   genreKey?: string; counts?: Record<string, number>; sourceStats?: Record<string, { checked?: number; fresh?: number }> }} input
  * @returns {{ angles: { genre: string; source: string; query: string; guide: { label: string; counts: { makuake: number; greenfunding: number; total: number }; targets: string; entrances: string; pitfalls: string; precedents: { name: string; url: string; amount: number }[] } | null }[]; nextCursor: number }}
  */
-export function planAngles({ genres, worker, cursor, count, year, genreKey = "", counts = {} }) {
+export function planAngles({ genres, worker, cursor, count, year, genreKey = "", counts = {}, sourceStats = {} }) {
   const pool = genreKey ? genres.filter((g) => g.key === genreKey) : orderGenres(genres, counts);
   if (pool.length === 0) throw new Error(`不明なジャンルです: ${genreKey}`);
   const size = SOURCES.length;
   const offset = workerOffset(worker, size);
+  const exhausted = exhaustedSources(sourceStats);
+  const none = new Set();
   const angles = [];
   for (let k = 0; k < count; k += 1) {
     // 1手ごとに探し先もジャンルも変えつつ、pool.length × size 手で全組み合わせを1回ずつ回る
     const p = (cursor + k) % (pool.length * size);
-    const source = SOURCES[(offset + p) % size];
+    const isResting = Math.floor((cursor + k) / size) % REST_EVERY === 0;
+    const source = freshSource((offset + p) % size, isResting ? exhausted : none);
     const genre = pool[(p + Math.floor(p / size)) % pool.length];
     const term = GENRE_TERMS[genre.key] ?? genre.label;
     // 同じジャンルでも毎回違うサブジャンル・前例を出し、似た検索の繰り返しを避ける

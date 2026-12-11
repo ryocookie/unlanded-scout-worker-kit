@@ -1,6 +1,6 @@
 /**
  * 調べて見送った商品の記録（.scout-tmp/tried.json）。次のラウンドや次回の /scout で同じ商品を調べ直さないため。
- * 作業者の PC にだけ置き、GAS・シートには送らない。
+ * 手元の記録。ほかの作業者の見送りは、投入先が check の応答（triedBefore）で知らせる。
  */
 
 import { existsSync, readFileSync } from "node:fs";

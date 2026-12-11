@@ -27,6 +27,7 @@ import { stdin as input, stdout as output } from "node:process";
 import * as tls from "node:tls";
 import { fileURLToPath } from "node:url";
 import { formatCheck, formatSubmit } from "./format.mjs";
+import { formatPages, sourceEntry, takeSourceOptions, usedPagesOf } from "./pages.mjs";
 import { formatPrecedentAmount, planAngles } from "./plan.mjs";
 export { formatCheck, formatSubmit } from "./format.mjs";
 import { addTried, findTried, loadTried as loadTriedFrom, mergeServerSkips } from "./tried.mjs";
@@ -42,6 +43,8 @@ const TMP_DIR = resolve(KIT_ROOT, ".scout-tmp");
 const TRIED_PATH = resolve(TMP_DIR, "tried.json");
 /** plan の続きの位置。 */
 const ROTATION_PATH = resolve(TMP_DIR, "rotation.json");
+/** 直前の plan の探し先（番号順）。check --angle が読む。 */
+const ANGLES_PATH = resolve(TMP_DIR, "angles.json");
 const DEFAULT_PLAN_COUNT = 4;
 /** 今回の /scout の記録（runlog.mjs）。report で送ったら消す。 */
 const RUN_PATH = resolve(TMP_DIR, "run.json");
@@ -611,6 +614,7 @@ async function cmdStatus() {
       remainingToday: res.remainingToday,
       genres: res.genres,
       existingBrandCount: res.existingBrands.length,
+      carryOver: res.carryOver ?? [],
       guidance: res.guidance ?? null,
     }),
   );
@@ -618,7 +622,8 @@ async function cmdStatus() {
 
 async function cmdCheck(args) {
   const cfg = loadConfig();
-  const parsed = parseCheckArgs(args);
+  const options = takeSourceOptions(args);
+  const parsed = parseCheckArgs(options.rest);
   const items =
     "file" in parsed
       ? parseItemsPayload(readJsonFile(parsed.file)).map((item) => ({
@@ -635,24 +640,38 @@ async function cmdCheck(args) {
     const hit = findTried(tried, r.brand, r.hp);
     return hit ? { ...r, triedBefore: `${hit.at.slice(0, 10)} に見送り: ${hit.reason}` } : r;
   });
-  record(
-    results.map((r) => ({
+  const source = sourceEntry(options, readJsonOr(ANGLES_PATH, []), results);
+  record([
+    ...results.map((r) => ({
       type: r.duplicate ? "dup" : r.triedBefore ? "tried" : "ok",
       brand: r.brand,
       hp: r.hp,
       reason: r.duplicate ? r.reason : (r.triedBefore ?? ""),
     })),
-  );
+    ...(source ? [source] : []),
+  ]);
   printOut(formatCheck(results));
 }
 
 /** status が保存した投入先の context（.scout-tmp/context.json）。無い・壊れていれば null。 */
 function readContextCache() {
+  return readJsonOr(resolve(TMP_DIR, "context.json"), null);
+}
+
+/** JSON を読む。無い・壊れていれば fallback。 @param {string} path @param {any} fallback */
+function readJsonOr(path, fallback) {
   try {
-    return JSON.parse(readFileSync(resolve(TMP_DIR, "context.json"), "utf8"));
+    return JSON.parse(readFileSync(path, "utf8"));
   } catch {
-    return null;
+    return fallback;
   }
+}
+
+function cmdPages(urls) {
+  if (urls.length === 0) throw new Error('使い方: node scripts/scout.mjs pages "https://..." "https://..."');
+  const usedNow = usedPagesOf(loadRun(RUN_PATH)?.entries ?? []);
+  const usedBefore = readContextCache()?.usedPages;
+  printOut(formatPages(urls, [...(Array.isArray(usedBefore) ? usedBefore : []), ...usedNow]));
 }
 
 /**
@@ -696,7 +715,9 @@ function cmdPlan(args) {
     year: new Date().getFullYear(),
     genreKey,
     counts: context.categoryCounts ?? {},
+    sourceStats: context.sourceStats ?? {},
   });
+  writeFileSync(ANGLES_PATH, `${JSON.stringify(angles.map((a) => a.source))}\n`);
   writeFileSync(ROTATION_PATH, `${JSON.stringify({ cursor: nextCursor })}\n`);
   record(
     angles.map((a) => ({
@@ -871,6 +892,8 @@ async function main() {
   node scripts/scout.mjs check --brand "Brand" --hp "https://example.com"
   node scripts/scout.mjs check <check.json>
   node scripts/scout.mjs skip --brand "Brand" --hp "https://example.com" --reason "日本で正規販売済み"
+  node scripts/scout.mjs check --angle 1 --from "https://候補を拾ったページ" "Brand|https://example.com"
+  node scripts/scout.mjs pages "https://読もうとしている一覧ページ"
   node scripts/scout.mjs validate <batch.json>
   node scripts/scout.mjs submit <batch.json>
   node scripts/scout.mjs report --note "伸びなかった理由の一言"
@@ -882,6 +905,7 @@ async function main() {
   if (command === "status") return cmdStatus();
   if (command === "check") return cmdCheck(args);
   if (command === "plan") return cmdPlan(args);
+  if (command === "pages") return cmdPages(args);
   if (command === "skip") return cmdSkip(args);
   if (command === "report") return cmdReport(args);
   if (command === "update") return cmdUpdate();
