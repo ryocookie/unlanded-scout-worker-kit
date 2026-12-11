@@ -6,7 +6,7 @@
  * キットを直す。Claude が記録のために余計な手間（トークン）を使わないよう、記録はコマンドの副作用で行う。
  */
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 
 /** 1回の report で送る上限（GAS 側も同じ上限で切る）。 */
 export const MAX_REPORT_ENTRIES = 500;
@@ -29,9 +29,14 @@ export function loadRun(path) {
   }
 }
 
-/** @param {string} path @param {{ runId: string; startedAt: string; entries: unknown[] }} run */
+/**
+ * 並行する check（サブエージェント）に書きかけを読ませると記録が全部消えるので、別名で書いてから置き換える。
+ * @param {string} path @param {{ runId: string; startedAt: string; entries: unknown[] }} run
+ */
 export function saveRun(path, run) {
-  writeFileSync(path, `${JSON.stringify(run)}\n`);
+  const tmp = `${path}.${process.pid}.tmp`;
+  writeFileSync(tmp, `${JSON.stringify(run)}\n`);
+  renameSync(tmp, path);
 }
 
 const clip = (value) =>
