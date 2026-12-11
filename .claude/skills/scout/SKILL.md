@@ -60,6 +60,7 @@ description: 日本未上陸の海外プロダクトを、コンサルの合格�
 - **C3 チェックはサブエージェントに任せる**（ステップ 4）。検索結果を自分の会話に溜めず、短い結果だけ受け取る。
 - **公式サイトは1回で全部取る**（ステップ 5）。`WebFetch` / `web-fetch` には「何を返してほしいか」を具体的に書き、ページ全文を求めない。
 - **出力をそのまま読み返さない**: `scout.mjs` の出力は1行ずつの短い形式。既存ブランド一覧（`.scout-tmp/context.json`）は読まない（`check` で照会する）。
+- **検索回数の上限を守る**: `WebSearch` は1ターンあたり全エージェント合計で約200回が上限。候補探しのサブエージェントは1つあたり最大25回、C3チェックは1ブランド最大3回（C4/C5 を含めて最大5回）とし、プロンプトに回数を明記する。1回で何ブランドも拾える検索（まとめ記事・アワード一覧・出展者一覧・取扱ブランド一覧）を優先する。
 
 ## 進め方（目標件数に届くまで繰り返す）
 
@@ -102,6 +103,11 @@ node scripts/scout.mjs plan --count 4
 - 次のラウンドではもう一度 `plan` を実行して新しい切り口を使う。
 - 探す順はコンサル版と同じ: **① C1 の前例の「悩み」を英語・韓国語で検索 → ② 海外専門メディア・ランキング → ③ YouTube（直近のレビュー）→ ④（補助）卸・代理店募集の逆引き**。候補の3分の2以上は①②③から出す。
 - 除外: スマホケース・汎用ケーブル・安価なノーブランド品・食品そのもの（コーヒー豆等）・未製品化のコンセプト（C6・C9）。**公式サイトのある独立ブランド**を選ぶ。
+- **重複を減らす探し先**: 本リストには米国の大手レビューサイト（GearJunkie・Tom's Guide・The Verge 等）に載る英語圏ブランドがすでに多く、そこから拾うと半数近くが `DUP`／`TRIED` になる。候補の半分以上は、韓国（Wadiz・Naver・Coupang）、欧州（ドイツ・北欧・英国の専門店やメディア）、オーストラリア、台湾のブランドや、小売店の「新規取扱ブランド」一覧（例: Garage Grown Gear の new brands）、展示会の出展者一覧から出す。
+- **候補探しをサブエージェントに任せるとき**（`general-purpose`、`run_in_background: false`）は、プロンプトに次を必ず入れる:
+  > 条件（ジャンル・定価 US$130〜650 相当・量産出荷済み・自社ストアで一般販売・中小の独立ブランド・汎用品でない）に合う候補を探し、**返す前に**このフォルダで `node scripts/scout.mjs check "Brand|https://..." ...` を実行して、`OK` のものだけを返してください（`DUP`・`TRIED` は捨てる。`check` は何度実行してもよい）。`WebSearch` は最大25回。kickstarter.com / indiegogo.com / wadiz.kr / zeczec.com / amazon.com / amazon.co.jp のページは開かず、検索スニペットだけ見る。日本の代理店・Makuake/GREEN FUNDING 実施が分かったものは外す。
+  > 返す形式（1行1件）: ブランド | 公式HP URL | 主力商品名 | 定価（通貨つき）| 出荷済みの根拠URL
+- 自分で探したときも、候補はまとめて `check` に通してから次へ進む（ステップ 3）。
 
 ## ステップ 3: 重複照会（調べる前に）
 
@@ -117,9 +123,10 @@ node scripts/scout.mjs check "Brand1|https://brand1.com" "Brand2|https://brand2.
 `OK` の候補を最大5件ずつ、`general-purpose` サブエージェント（Agent ツール）に渡す。プロンプト例:
 
 > 次のブランドが日本で買えるかを `WebSearch` だけで調べ、ブランドごとに1行で返してください（ページは読まない。kickstarter.com / indiegogo.com / wadiz.kr / zeczec.com / amazon.com / amazon.co.jp は検索結果のスニペットだけ見る）。
-> 各ブランドで検索は最大3回: ① `"<brand>" 日本 販売 OR 代理店 OR 楽天 OR Amazon.co.jp` ② `"<brand>" Makuake OR CAMPFIRE OR "GREEN FUNDING"` ③ ①②で何も無く、カタカナ表記が考えられるときだけカタカナで検索。日本の正規販売・正規代理店・国内クラファンが見つかった時点でそのブランドの検索をやめる。
+> 各ブランドで C3 の検索は最大3回: ① `"<brand>" 日本 販売 OR 代理店 OR 楽天 OR Amazon.co.jp` ② `"<brand>" Makuake OR CAMPFIRE OR "GREEN FUNDING"` ③ ①②で何も無く、カタカナ表記が考えられるときだけカタカナで検索。**日本の正規販売・正規代理店・国内クラファンが見つかった時点でそのブランドの検索をやめる**（C4/C5 も調べない）。
 > 日本の店（セレクトショップ・専門店・国内通販）が日本円で売っていれば landed。Amazon.co.jp マーケットプレイス・個人輸入代行・フリマの個人出品だけなら parallel_import_only。
-> 返す形式: `ブランド | 判定（landed / crowdfunded_jp / parallel_import_only / not_landed）| 根拠URL（実際に見たものだけ。1〜3件）| 一言`
+> landed / crowdfunded_jp でなかったブランドだけ、追加で最大2回: ④ C4 `"<brand>" Amazon.co.jp` のスニペットで、ブランド公式・正規代理店の出品か（個人の転売だけか）を見る ⑤ C5 `"<主力商品の種類・特徴>" site:aliexpress.com OR site:alibaba.com` のスニペットで、同じ形のノーブランド品（OEM）があるかを見る。
+> 返す形式: `ブランド | 判定（landed / crowdfunded_jp / parallel_import_only / not_landed）| 根拠URL（実際に見たものだけ。1〜3件）| C4（公式出品あり / 転売のみ / 出品なし / 不明）| C5（同型OEMあり / なし / 不明）| 一言`
 > 対象: <ブランド名と公式HPを1行ずつ>
 
 - `landed`（日本で正規販売・正規代理店あり）・`crowdfunded_jp`（国内クラファン実施済み・実施中）→ `skip` に記録して除外（C3）。
@@ -139,7 +146,7 @@ node scripts/scout.mjs check "Brand1|https://brand1.com" "Brand2|https://brand2.
 - C7 の窓口（卸・提携ページ、または公式の問い合わせフォーム）もメールも無ければ `skip`（理由「C7 連絡先なし」）。
 - C6 が発表・予約だけ／未出荷なら `skip`（理由「C6 未出荷」）。
 - `reg_notes` は返ってきた内容から書く: 無線あり→技適要確認 / AC電源・充電池→PSE要確認 / 食品接触→食品衛生法 / ガス→液石法 / 美容・健康→薬機法要確認。
-- C4（Amazon.co.jp）・C5（アリババ系）は、開ける範囲で検索スニペット確認し、結果を `notes` に書く（開けず未確認なら「C4/C5 未確認」）。
+- C4（Amazon.co.jp）・C5（アリババ系）は、ステップ 4 のサブエージェントが返した結果を `notes` に書く。C4「公式出品あり」は `skip`（理由「C4 Amazon.co.jp 公式出品あり」）。C5「同型OEMあり」は、そのブランドがオリジナル設計（特許・模倣品の側でない）と確かめられなければ `skip`（理由「C5 同型OEMあり」）。「不明」のときだけ「C4/C5 未確認」と書いて投入してよい。
 - C1 の前例・金額は `plan` の表示か Makuake/GF の案件ページ・発表記事で確かめ、URL を `other`、金額と前例名を `notes` に入れる。
 
 ## ステップ 6: JSON を作って投入
