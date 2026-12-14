@@ -53,7 +53,7 @@ description: 日本未上陸の海外プロダクトを、コンサルの合格�
 
 調べる量が多いほど会話が長くなり、1手ごとの消費が増える。次を守る。
 
-- **安い順に落とす**: ①重複照会（無料）→ ②明らかな大手を除外（無料）→ ③C3 日本上陸の簡易チェック（検索2〜3回）→ ④公式サイトを1回読む（C7・C8・C6・規制）→ ⑤投入。落ちた時点で次へ進み、残りの調べものはしない。
+- **安い順に落とす**: ①重複照会（無料）→ ②明らかな大手と、C2 の価格帯外（現地定価×為替が約1.5万〜7.7万円の外）を除外（無料）→ ③C3 日本上陸の簡易チェック（検索2〜3回）→ ④公式サイトを1回読む（C7・C8・C6・規制）→ ⑤投入。落ちた時点で次へ進み、残りの調べものはしない。
 - **C1 は `plan` の前例をそのまま使う**（自分で探し直さない）。違う型の前例が欲しいときだけ Makuake・GF を検索する。
 - **明らかな大手・日本で有名なブランドは検索せず飛ばす**（例: Anker, DJI, Xiaomi, Insta360, Snow Peak, Coleman, Goal Zero, Fellow, Hario, Breville, Dyson, Philips, Ember, Oura 等。日本法人や国内正規店があるのが普通）。
 - **一覧から探す**: 1回の検索で何ブランドも拾える「まとめ記事・アワード受賞一覧・展示会の出展一覧」を優先し、1商品ずつ探さない。
@@ -107,7 +107,7 @@ node scripts/scout.mjs plan --count 4
 - 除外: スマホケース・汎用ケーブル・安価なノーブランド品・食品そのもの（コーヒー豆等）・未製品化のコンセプト（C6・C9）。**公式サイトのある独立ブランド**を選ぶ。
 - **重複を減らす**: 米国の大手レビューサイト（GearJunkie・Tom's Guide・The Verge 等）の英語圏ブランドは、すでにリストにあることが多い。切り口の中でも、韓国・台湾・欧州（ドイツ・北欧）・オーストラリアのブランド、小売店の新規取扱ブランド一覧、展示会の出展者一覧を優先し、候補の半分以上をそこから出す。
 - 候補探しを `general-purpose` サブエージェントに任せるとき（`run_in_background: false`）は、プロンプトに切り口・除外条件・上の検索上限と、次を入れる（返ってきた候補はステップ 3 を省く）:
-  > 返す前に `node scripts/scout.mjs check --angle <番号> --from <拾ったページ> "Brand|https://..." ...` を実行し、`OK` の候補だけを返す。kickstarter.com / indiegogo.com / wadiz.kr / zeczec.com / amazon.com / amazon.co.jp のページは開かず、検索スニペットだけ見る。形式: ブランド | 公式HP | 主力商品 | 定価 | 出荷済みの根拠URL
+  > 現地定価×為替が約1.5万〜7.7万円の外（C2）の候補は返さない。返す前に `node scripts/scout.mjs check --angle <番号> --from <拾ったページ> "Brand|https://..." ...` を実行し、`OK` の候補だけを返す。kickstarter.com / indiegogo.com / wadiz.kr / zeczec.com / amazon.com / amazon.co.jp のページは開かず、検索スニペットだけ見る。形式: ブランド | 公式HP | 主力商品 | 定価 | 出荷済みの根拠URL
 
 ## ステップ 3: 重複照会（調べる前に）
 
@@ -124,13 +124,12 @@ node scripts/scout.mjs check --angle 1 --from "https://候補を拾ったペー�
 `OK` の候補を**10件ずつまとめて**（起動だけで多くのトークンを使うので、1〜2件のために起動しない。全部で10件未満なら1回で）、`general-purpose` サブエージェント（Agent ツール）に渡す。プロンプト例:
 
 > 次のブランドが日本で買えるかを `WebSearch` だけで調べ、ブランドごとに1行で返してください（ページは読まない。kickstarter.com / indiegogo.com / wadiz.kr / zeczec.com / amazon.com / amazon.co.jp は検索結果のスニペットだけ見る）。
-> 各ブランドで検索は最大3回: ① `"<brand>" 日本 販売 OR 代理店 OR 楽天 OR Amazon.co.jp` ② `"<brand>" Makuake OR CAMPFIRE OR "GREEN FUNDING"` ③ ①②で何も無く、カタカナ表記が考えられるときだけカタカナで検索。日本の正規販売・正規代理店・国内クラファンが見つかった時点でそのブランドの検索をやめる。
+> 各ブランドで検索は最大3回: ① `"<brand>" 日本 販売 OR 代理店 OR 楽天 OR Amazon.co.jp` ② `"<brand>" Makuake OR CAMPFIRE OR "GREEN FUNDING"` ③ ①②で何も無ければ必ずカタカナ表記で `"<カタカナ>" 販売 OR Makuake OR 代理店`（例: Mymanu→マイマヌ。英語名だけでは日本の店・Makuake が出にくい）。日本の正規販売・正規代理店・国内クラファンが見つかった時点でそのブランドの検索をやめる。
 > 日本の店（セレクトショップ・専門店・国内通販）が日本円で売っていれば landed。Amazon.co.jp マーケットプレイス・個人輸入代行・フリマの個人出品だけなら parallel_import_only。
 > 返す形式: `ブランド | 判定（landed / crowdfunded_jp / parallel_import_only / not_landed）| 根拠URL（実際に見たものだけ。1〜3件）| 一言`
 > 対象: <ブランド名と公式HPを1行ずつ>
 
 - `landed`（日本で正規販売・正規代理店あり）・`crowdfunded_jp`（国内クラファン実施済み・実施中）→ `skip` に記録して除外（C3）。
-- **日本の店（セレクトショップ・専門店・国内通販サイト）が日本円で普通に売っていたら `landed`**。正規代理店か分からなくても除外する（日本で買える＝未上陸ではない）。
 - `parallel_import_only`（並行輸入品のみ）→ 採用（`jp_status: "parallel_import_only"`）。並行輸入とみなすのは、Amazon.co.jp のマーケットプレイス出品・個人輸入代行・フリマ・オークションの個人出品だけ。
 - `not_landed` → 採用（`jp_status: "not_landed"`）。根拠URLを `jp_evidence` に入れる（1件以上必須。検索結果ページや公式の販売国・取扱店ページなど）。
 - Agent ツールが使えない環境では、同じ手順を自分で行う。
