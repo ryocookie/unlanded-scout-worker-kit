@@ -59,7 +59,8 @@ const KIT_REPO_MARK = "unlanded-scout";
 
 const HTTP_URL_RE = /^https?:\/\/[^\s/$.?#].[^\s]*$/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const JP_STATUSES = new Set(["not_landed", "parallel_import_only"]);
+// 並行輸入品が出ている製品は投入しない（2026-12-16〜。メーカーが並行輸入を止められず独占を出しにくいため）。
+const JP_STATUSES = new Set(["not_landed"]);
 /** GAS 側の上限（intake.gs の INTAKE_MAX_BATCH / check の 50 件）。超える分はここで分けて送る。 */
 const SUBMIT_CHUNK = 20;
 const CHECK_CHUNK = 50;
@@ -127,7 +128,11 @@ export function validateCandidateItem(raw) {
   if (!sellingPoint) errors.push("selling_point（訴求軸）は必須です");
   if (!details) errors.push("details（詳細）は必須です");
   if (!hp || !HTTP_URL_RE.test(hp)) errors.push("hp（公式HP）は http(s):// で始まる URL が必須です");
-  if (!JP_STATUSES.has(jpStatus)) errors.push("jp_status は not_landed または parallel_import_only にしてください");
+  if (jpStatus === "parallel_import_only") {
+    errors.push("並行輸入品が日本で出ている製品は投入しません（skip に記録してください）");
+  } else if (!JP_STATUSES.has(jpStatus)) {
+    errors.push("jp_status は not_landed にしてください");
+  }
   if (jpEvidence.length === 0) {
     errors.push("jp_evidence（未上陸判定の根拠URL）は1件以上必須です");
   } else {

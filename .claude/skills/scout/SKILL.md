@@ -22,8 +22,8 @@ description: 日本未上陸の海外プロダクトを、コンサルの合格�
 |---|---|---|
 | C1 | 同じ悩みを扱うカテゴリで、Makuake か GREEN FUNDING に1件1,000万円以上の案件がある（そのURLと金額を書く。同じ商品タイプの前例なら加点） | `other`（前例URL）＋ `notes`（金額・前例名） |
 | C2 | 日本での想定売値が2万〜10万円（海外定価×為替×1.3前後。早割でなく一般販売の定価で計算） | `details`（海外定価・想定売値）＋ `notes`（為替の根拠） |
-| C3 | 日本に未進出：日本法人・総代理店・正規販売店がなく、Makuake・GREEN FUNDING・CAMPFIRE・machi-ya にも出ていない。ブランド名だけでなく社名・商品の特徴でも日本語検索する（国内専門店の取扱いも確認） | `jp_status` ＋ `jp_evidence`（1件以上必須） |
-| C4 | Amazon.co.jp で公式・正規代理店が売っていない（個人の転売だけなら残し、需要の証拠として書く） | `jp_evidence` / `notes` |
+| C3 | 日本に未進出：日本法人・総代理店・正規販売店がなく、Makuake・GREEN FUNDING・CAMPFIRE・machi-ya にも出ていない。ブランド名だけでなく社名・商品の特徴でも日本語検索する（国内専門店の取扱いも確認）。**並行輸入品（Amazon.co.jp マーケットプレイス・楽天・Yahoo!・個人輸入代行・フリマ等の転売）が出ているものも落とす** | `jp_status`（`not_landed` のみ）＋ `jp_evidence`（1件以上必須） |
+| C4 | Amazon.co.jp で公式・正規代理店が売っていない。個人の転売（並行輸入）が出ているものも落とす | `jp_evidence` / `notes` |
 | C5 | Alibaba・1688・AliExpress に同じ型のノーブランド品（OEM）がない | `notes` |
 | C6 | 量産・出荷の実績がある。発表だけ・予約だけ・未出荷のものは落とす。出荷遅延等でレビューが荒れていない | `details` / `notes` |
 | C7 | 公式サイトに企業と組める窓口がある：卸・代理店募集（Wholesale / Become a Distributor / Dealer / Stockist）、Partnerships / For Business、Faire等の卸サイト、問い合わせフォームの卸・提携項目、営業・提携用メール、または公式の問い合わせフォーム（一般でもよい）のどれか。代理店・卸募集ページがあれば加点、フォームだけなら加点しない | `distributor_page` / `contact_form` |
@@ -130,7 +130,7 @@ node scripts/scout.mjs check --angle 1 --from "https://候補を拾ったペー�
 > 対象: <ブランド名と公式HPを1行ずつ>
 
 - `landed`（日本で正規販売・正規代理店あり）・`crowdfunded_jp`（国内クラファン実施済み・実施中）→ `skip` に記録して除外（C3）。
-- `parallel_import_only`（並行輸入品のみ）→ 採用（`jp_status: "parallel_import_only"`）。並行輸入とみなすのは、Amazon.co.jp のマーケットプレイス出品・個人輸入代行・フリマ・オークションの個人出品だけ。
+- `parallel_import_only`（並行輸入品のみ）→ `skip` に記録して除外（C3）。並行輸入とみなすのは、Amazon.co.jp のマーケットプレイス出品・個人輸入代行・フリマ・オークションの個人出品だけ。並行輸入はメーカーが気づかないうちに入っていることが多く、メーカー側で止めて独占を出すのが難しいため、投入しない（2026-12-16〜。それより前に投入したものはそのまま）。
 - `not_landed` → 採用（`jp_status: "not_landed"`）。根拠URLを `jp_evidence` に入れる（1件以上必須。検索結果ページや公式の販売国・取扱店ページなど）。
 - Agent ツールが使えない環境では、同じ手順を自分で行う。
 
