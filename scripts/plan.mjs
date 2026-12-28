@@ -115,27 +115,32 @@ const MIN_FRESH_RATE = 0.6;
 /** 探し先の一覧を2周するうち1周だけ、出し尽くした探し先を休ませる（休ませたままだと、状況が変わっても気づけない）。 */
 const REST_EVERY = 2;
 
+/** 一度に休ませる探し先の割合の上限。ほとんどを休ませると、残った1〜2か所に切り口が集中する。 */
+const MAX_REST_SHARE = 0.5;
+
 /**
- * 出し尽くした探し先の名前。全部がそうなら、休ませる意味がないので空。
+ * 出し尽くした探し先の名前。多すぎるときは、新しい候補の割合が低いものから半分まで。
  * @param {Record<string, { checked?: number; fresh?: number }> | null | undefined} stats 投入先の sourceStats
  */
 export function exhaustedSources(stats) {
-  const names = SOURCES.map((s) => s.name).filter((name) => {
+  const worst = SOURCES.map(({ name }) => {
     const checked = Number(stats?.[name]?.checked) || 0;
     const fresh = Number(stats?.[name]?.fresh) || 0;
-    return checked >= MIN_CHECKED && fresh / checked < MIN_FRESH_RATE;
-  });
-  return new Set(names.length < SOURCES.length ? names : []);
+    return { name, checked, rate: checked > 0 ? fresh / checked : 1 };
+  })
+    .filter((s) => s.checked >= MIN_CHECKED && s.rate < MIN_FRESH_RATE)
+    .toSorted((a, b) => a.rate - b.rate)
+    .slice(0, Math.floor(SOURCES.length * MAX_REST_SHARE));
+  return new Set(worst.map((s) => s.name));
 }
 
-/** i 番目から見て最初の、出し尽くしていない探し先。 @param {number} i @param {Set<string>} exhausted */
-function freshSource(i, exhausted) {
-  const size = SOURCES.length;
-  for (let step = 0; step < size; step += 1) {
-    const source = SOURCES[(i + step) % size];
-    if (!exhausted.has(source.name)) return source;
-  }
-  return SOURCES[i % size];
+/**
+ * start 番目から見て最初の、今回まだ出していない探し先（全部出したら start 番目）。
+ * @param {{ name: string; query: string }[]} sources @param {number} start @param {Set<string>} used
+ */
+function unusedSource(sources, start, used) {
+  const rotated = sources.map((_, step) => sources[(start + step) % sources.length]);
+  return rotated.find((s) => !used.has(s.name)) ?? rotated[0];
 }
 
 /**
@@ -150,13 +155,15 @@ export function planAngles({ genres, worker, cursor, count, year, genreKey = "",
   const size = SOURCES.length;
   const offset = workerOffset(worker, size);
   const exhausted = exhaustedSources(sourceStats);
-  const none = new Set();
+  const freshSources = SOURCES.filter((s) => !exhausted.has(s.name));
   const angles = [];
   for (let k = 0; k < count; k += 1) {
     // 1手ごとに探し先もジャンルも変えつつ、pool.length × size 手で全組み合わせを1回ずつ回る
     const p = (cursor + k) % (pool.length * size);
     const isResting = Math.floor((cursor + k) / size) % REST_EVERY === 0;
-    const source = freshSource((offset + p) % size, isResting ? exhausted : none);
+    const sources = isResting ? freshSources : SOURCES;
+    const used = new Set(angles.map((a) => a.source));
+    const source = unusedSource(sources, (offset + p) % sources.length, used);
     const genre = pool[(p + Math.floor(p / size)) % pool.length];
     const term = GENRE_TERMS[genre.key] ?? genre.label;
     // 同じジャンルでも毎回違うサブジャンル・前例を出し、似た検索の繰り返しを避ける
